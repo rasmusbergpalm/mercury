@@ -130,6 +130,7 @@ func (h *TradingHouse) plan(tick int) {
 		} else {
 			t.Q, budget = budget/t.unit, 0
 		}
+		t.buy = math.Min(t.buy, t.Q) // it bids what fits the purse
 	}
 }
 

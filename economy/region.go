@@ -155,6 +155,19 @@ const (
 	investYear = 365.0
 )
 
+// planLevels is the levels a firm's owners plan after a tick, from what
+// they had planned, the levels they have and how many times over a level
+// repays what they ask (pays). What no longer pays is not built. They plan
+// no further ahead than a build's worth: what is underway is not yet
+// earning, and plans made while it is built would build the same gap twice.
+func planLevels(planned float64, levels int, pays float64) float64 {
+	if pays <= 1 {
+		return 0
+	}
+	rate := math.Max(investQ*float64(levels)/investYear, 1/investDecideTicks) * (pays - 1)
+	return math.Min(planned+rate, math.Max(1, rate*buildTicks))
+}
+
 // investDecideTicks is how long owners take to plan a level that repays
 // twice what they ask, at the least: a small trade, a works or two, adds a
 // works at a time, not a share of what it has, and a new trade grows from
@@ -207,7 +220,7 @@ func (r *Region) planInvestment() {
 		if best >= 0 && worst >= 0 && best != worst {
 			refitGain = bestProfit - worstProfit
 		}
-		if f.Enabled && !f.NoBuilding && f.Age > investMinAge && best >= 0 {
+		if f.Enabled && f.Age > investMinAge && best >= 0 {
 			full := f.AtCap()
 			// how many times over each project repays its cost within the payback
 			var refit, build float64
@@ -226,14 +239,10 @@ func (r *Region) planInvestment() {
 			// next while one is being built, as a booming trade's many
 			// builders work side by side, and start what they have planned,
 			// in whole levels, when nothing is underway
-			if !full && build > 1 {
-				// they plan no further ahead than a build's worth: what is
-				// underway is not yet earning, and plans made while it is
-				// built would build the same gap twice
-				rate := math.Max(investQ*float64(f.Levels)/investYear, 1/investDecideTicks) * (build - 1)
-				f.Planned = math.Min(f.Planned+rate, math.Max(1, rate*buildTicks))
+			if full {
+				f.Planned = 0
 			} else {
-				f.Planned = 0 // what no longer pays is not built
+				f.Planned = planLevels(f.Planned, f.Levels, build)
 			}
 			if f.Expansion == nil {
 				switch {

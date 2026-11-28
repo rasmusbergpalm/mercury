@@ -217,3 +217,28 @@ func hexWorld(cost float64, rows, names []string) (*World, error) {
 	}
 	return BuildWorld(cost, g)
 }
+
+// A trading house short of cash fits its routes' orders to its purse and
+// never spends more than it has: it once cut each route's planned quantity
+// but bid for the uncut one, and went into debt whenever its cash ran low.
+func TestTradingHouseBidsWithinItsCash(t *testing.T) {
+	w := newTestWorld(t, 1)
+	for range 200 {
+		w.Step()
+	}
+	for _, r := range w.Regions {
+		r.House.Cash = 0.01 * r.House.Cash
+	}
+	w.BeginTick()
+	w.PlanTrade()
+	for _, r := range w.Regions {
+		h, cost := r.House, 0.0
+		for _, tr := range h.today { // what its orders cost if filled in full
+			po := tr.Origin.Markets
+			cost += tr.Bid(tr.Good)*po[tr.Good].Price + tr.Bid(Transport)*po[Transport].Price
+		}
+		if cost > h.Cash+1e-9 {
+			t.Errorf("trading house %s bids £%.2f with £%.2f", r.Name, cost, h.Cash)
+		}
+	}
+}

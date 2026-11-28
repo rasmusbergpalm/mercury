@@ -136,10 +136,6 @@ type Firm struct {
 	// Fixed: its levels are all it will have and don't wear (the tile's
 	// land: Recipe.Fixed).
 	Fixed bool
-	// NoBuilding is a lever: its owners may not start a project, to build
-	// or to refit (a restriction on building, or a town hemmed in by its
-	// walls). They still keep up what they have.
-	NoBuilding bool
 	// Deposit is how much of its deposit it works (a DepositFactor's
 	// amount), and DepositRent what a unit of it earned the firm in the
 	// last tick: the value its methods share it by.
