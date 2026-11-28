@@ -53,11 +53,11 @@ func runBoomtown(o *Out) {
 					if f.Output == housing {
 						houses = float64(f.Levels)
 					}
-					if f.Held != nil {
+					if f.Used != nil {
 						if f.Output == housing {
-							lh += f.Held[land]
+							lh += f.Used[land]
 						} else {
-							lf += f.Held[land]
+							lf += f.Used[land]
 						}
 					}
 				}

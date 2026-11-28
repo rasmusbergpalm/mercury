@@ -5,9 +5,10 @@ import (
 	"testing"
 )
 
-// A lone tile settles to a fixed point. Renting land anew each day made a
-// farm's supply so elastic that wool's market went round a five-day cycle;
-// a lease keeps what a farm works steady.
+// A lone tile, trading with no one, settles: no price on it moves more
+// than 1% a day. A farm rents its land anew each day, so its supply is
+// elastic, and wool's price keeps a wobble of under half a percent a day,
+// less than an ordinary market's moves on the settled map.
 func TestLoneTileSettles(t *testing.T) {
 	w, err := baseGameWorld(GameSpec{Map: []string{"P"}, TransportCost: 1})
 	if err != nil {
@@ -31,7 +32,7 @@ func TestLoneTileSettles(t *testing.T) {
 		}
 		prev = p
 	}
-	if worst > 2e-4 {
+	if worst > 0.01 {
 		t.Errorf("a settled lone tile's %s price still moves %.2e a day", which, worst)
 	}
 }

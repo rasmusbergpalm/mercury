@@ -20,13 +20,6 @@ type Good struct {
 	// buildings slowly, machines and vehicles faster. The owners make it
 	// good with the same good, or lose capital.
 	Wear float64
-	// Lease is how many ticks a firm takes to change how much of it it
-	// works (0: it works what it buys each tick): land is let on long
-	// tenancies, so a farm can't double its acres overnight. It rents what
-	// it wants each tick, at the price that clears the market; what it
-	// works moves 1/Lease of the way a tick to what it rents, and it plans
-	// its other inputs around what it works.
-	Lease float64
 	// PriceSpeed is how fast its price moves against excess demand in a
 	// tick (0: priceSpeed). Rents are let for a quarter or a year and move
 	// slowly: even today about a third of flats' rents are unchanged from
@@ -42,7 +35,7 @@ var Goods []Good
 func makeGoods() []Good {
 	out := make([]Good, len(goodsData.Goods))
 	for i, g := range goodsData.Goods {
-		out[i] = Good{g.Name, g.Bulk, g.Spoilage, g.Service, g.Wear, g.Lease, g.PriceSpeed}
+		out[i] = Good{g.Name, g.Bulk, g.Spoilage, g.Service, g.Wear, g.PriceSpeed}
 	}
 	return out
 }

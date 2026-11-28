@@ -73,7 +73,6 @@ type Method struct {
 
 	planLabor, labor float64   // today's plan, and what it got
 	deposit          float64   // its share of the firm's deposit today
-	holding          []float64 // per factor, its share of what the firm holds of a leased good
 	planQty          []float64 // per good
 	powLevels        int
 	levelsPow        float64 // L^(1-s), cached
@@ -166,8 +165,6 @@ type Firm struct {
 	Site       string
 	SiteMult   float64
 	LastOutput float64
-	// Held is how much of each leased good (Good.Lease) it holds, by good.
-	Held []float64
 	// DesiredSpend is the unconstrained cost of the optimal plan.
 	DesiredSpend float64
 
@@ -640,38 +637,20 @@ func (f *Firm) Plan(prices []float64, wage float64) {
 		total += pl.q
 		plans = append(plans, pl)
 	}
-	// Held factors: leased goods (land) and the firm's deposit. The firm
-	// holds them and shares them among its methods as each would want them
-	// at their price (a deposit's: what a unit of it earns); each method
-	// plans its other inputs around its share, as a tenant farms the acres
-	// he has. A leased good it rents each tick, bidding for what its
-	// methods want, at the price that clears its market; what it holds and
-	// works moves a lease's fraction of the way a tick to what it rented,
-	// as new acres are taken up and old ones given up. Its deposit is
-	// fixed.
+	// The firm's deposit is fixed: it shares it among its methods as each
+	// would want it at what a unit of it earns, and each plans its other
+	// inputs around its share.
 	held := false
 	for _, pl := range plans {
 		held = held || pl.m.holds()
 	}
 	if held {
-		if f.Held == nil {
-			f.Held = make([]float64, NumGoods)
-		}
-		want := make([]float64, NumGoods)
 		deposit := 0.0
 		for _, pl := range plans {
 			for j, fc := range pl.m.Factors {
-				switch {
-				case fc.Kind == DepositFactor:
+				if fc.Kind == DepositFactor {
 					deposit += pl.want[j]
-				case leaseOf(fc) > 0:
-					want[fc.Good] += pl.want[j]
 				}
-			}
-		}
-		for g, x := range want {
-			if Goods[g].Lease > 0 && f.Held[g] <= 0 {
-				f.Held[g] = x // a new firm takes up its land (then it moves with what it rents: Produce)
 			}
 		}
 		total = 0
@@ -690,12 +669,6 @@ func (f *Firm) Plan(prices []float64, wage float64) {
 					pl.m.deposit = f.Deposit * pl.want[j] / math.Max(deposit, 1e-300)
 					pl.want[j] = pl.m.deposit
 					kk *= math.Pow(pl.want[j], fc.Exp)
-				case leaseOf(fc) > 0: // it bids for what it wants, and works its share of what it holds
-					if pl.m.holding == nil {
-						pl.m.holding = make([]float64, len(pl.m.Factors))
-					}
-					pl.m.holding[j] = f.Held[fc.Good] * pl.want[j] / math.Max(want[fc.Good], 1e-300)
-					kk *= math.Pow(pl.m.holding[j], fc.Exp)
 				default:
 					kk *= math.Pow(fc.Exp*p/pl.cost[j], fc.Exp)
 					s += fc.Exp
@@ -706,7 +679,7 @@ func (f *Firm) Plan(prices []float64, wage float64) {
 				switch {
 				case fc.Kind == DepositFactor:
 					rent += fc.Exp * p * pl.q
-				case leaseOf(fc) == 0:
+				default:
 					pl.want[j] = fc.Exp * p * pl.q / pl.cost[j]
 				}
 			}
@@ -726,7 +699,7 @@ func (f *Firm) Plan(prices []float64, wage float64) {
 		for _, pl := range plans {
 			scale := math.Pow(x, 1/pl.s)
 			for j, fc := range pl.m.Factors {
-				if !heldFactor(fc) { // what it holds it keeps
+				if fc.Kind != DepositFactor { // its deposit it keeps
 					pl.want[j] *= scale
 				}
 			}
@@ -770,15 +743,6 @@ func (f *Firm) Plan(prices []float64, wage float64) {
 	}
 }
 
-// leaseOf is how many ticks a factor's holding takes to change (0: it
-// isn't leased).
-func leaseOf(fc Factor) float64 {
-	if fc.Kind == GoodFactor {
-		return Goods[fc.Good].Lease
-	}
-	return 0
-}
-
 // methodIndex is m's index among the firm's methods.
 func (f *Firm) methodIndex(m *Method) int {
 	for i, x := range f.Methods {
@@ -789,14 +753,10 @@ func (f *Firm) methodIndex(m *Method) int {
 	return -1
 }
 
-// heldFactor reports whether the firm holds a factor rather than buying
-// what it wants each tick: a leased good, or its deposit.
-func heldFactor(fc Factor) bool { return fc.Kind == DepositFactor || leaseOf(fc) > 0 }
-
-// holds reports whether any of the method's factors is held.
+// holds reports whether the method works a deposit.
 func (m *Method) holds() bool {
 	for _, fc := range m.Factors {
-		if heldFactor(fc) {
+		if fc.Kind == DepositFactor {
 			return true
 		}
 	}
@@ -857,12 +817,8 @@ func (f *Firm) Produce() float64 {
 			}
 		}
 		x := f.effectiveTFP(i)
-		for j, fc := range m.Factors {
-			a := factorAmount(fc, m, m.labor, in)
-			if leaseOf(fc) > 0 && m.holding != nil { // it works what it holds
-				a = m.holding[j]
-			}
-			x *= math.Pow(a, fc.Exp)
+		for _, fc := range m.Factors {
+			x *= math.Pow(factorAmount(fc, m, m.labor, in), fc.Exp)
 		}
 		m.Output = x
 		q += x
@@ -872,12 +828,6 @@ func (f *Firm) Produce() float64 {
 		f.Used = make([]float64, len(f.Inputs))
 	}
 	copy(f.Used, f.Inputs)
-	for g, x := range f.Held { // it used what it holds, which moves towards what it rented
-		if l := Goods[g].Lease; l > 0 && x > 0 {
-			f.Used[g] = x
-			f.Held[g] += (f.Inputs[g] - x) / l
-		}
-	}
 	for i := range f.Inputs {
 		f.Inputs[i] = 0
 	}
