@@ -120,8 +120,10 @@ func oneNationGame(t *testing.T, ai bool) *World {
 	return w
 }
 
-// Rung 0: one tile, no trade, no nation. Left alone it must settle to a
-// fixed point: no price or wage moves once it has.
+// Rung 0: one tile, no trade, no nation. Left alone it must settle: no
+// price or wage drifts or wiggles once it has. Its farms rent their land
+// anew each day, so with no trade to steady it wool's price keeps a small
+// wobble, and its price level moves a few thousandths of a percent a day.
 func TestHealthLoneTile(t *testing.T) {
 	if testing.Short() {
 		t.Skip("long")
@@ -138,8 +140,8 @@ func TestHealthLoneTile(t *testing.T) {
 	h.run(int(2*TicksPerYear), 0)
 	h.report(t, healthLimits{
 		PriceWiggle: 1e-4, PriceWiggleWorst: 1e-4, WageWiggle: 1e-4, WageWiggleWorst: 1e-4,
-		PriceStep: 1e-5, PriceDriftYear: 1e-3, FullSpeed: 1e-9,
-		StockDays: 3, StockSlack: 1, // a fixed point: what is made is sold
+		PriceStep: 1e-4, PriceDriftYear: 1e-3, FullSpeed: 1e-9,
+		StockDays: 3, StockSlack: 1, // settled: what is made is sold
 		MinEmployment: 0.9,
 	})
 }
