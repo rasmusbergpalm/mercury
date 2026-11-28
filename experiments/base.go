@@ -110,12 +110,25 @@ func runBase(o *Out) {
 		Coastal               bool
 		People, Wage, Utility float64
 		Growth                float64
+		Land, Housing         float64 // the prices of its land and of its housing
+		LandHouses, LandOther float64 // its land rented by its houses, and by its farms and forests
 		Firms                 []firmRow
 	}
 	var tiles []tileRow
 	for _, r := range w.Regions {
 		tr := tileRow{ID: r.ID, Row: r.Row, Col: r.Col, Name: r.Name, Terrain: r.Terrain, Coastal: r.Coastal,
-			People: r.Population(), Wage: r.Wage, Utility: r.Utility(), Growth: r.GrowthRate() * TicksPerYear}
+			People: r.Population(), Wage: r.Wage, Utility: r.Utility(), Growth: r.GrowthRate() * TicksPerYear,
+			Land: r.Markets[G("land")].Price, Housing: r.Markets[G("housing")].Price}
+		for _, f := range r.Firms {
+			if f.Used == nil || f.Fixed {
+				continue
+			}
+			if f.Output == G("housing") {
+				tr.LandHouses += f.Used[G("land")]
+			} else {
+				tr.LandOther += f.Used[G("land")]
+			}
+		}
 		for _, f := range r.Firms {
 			if f.Labor < 1e-6 && f.LastOutput < 1e-6 {
 				continue

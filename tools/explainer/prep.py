@@ -30,6 +30,8 @@ out["map"] = {"tiles": [tiles[i] for i in sorted(tiles)], "goods": goods,
 td = json.load(open(f"{S}/tiles.json"))
 out["tiles"] = [{"id": t["ID"], "people": round(t["People"], 1), "wage": round(t["Wage"], 3), "utility": round(t["Utility"], 3),
                  "growth": round(t["Growth"], 5),
+                 "land": round(t["Land"], 3), "housing": round(t["Housing"], 3),
+                 "landHouses": round(t["LandHouses"], 3), "landOther": round(t["LandOther"], 3),
                  "firms": [{"name": f["Name"], "method": f["Method"], "good": f["Good"], "sector": f["Sector"],
                             "labor": round(f["Labor"], 2), "va": round(f["ValueAdded"], 2), "levels": f["Levels"]}
                            for f in t["Firms"] if f["Labor"] > 0.05][:8]} for t in td]
@@ -171,6 +173,9 @@ top = max(gain, key=lambda x: x[1])[0]
 claim(3 <= top <= 6 and gain[-1][1] <= max(g for _, g in gain), "the coal boom levels off beyond about four times")
 rank = lambda key: sorted(out["aa"]["base"], key=lambda g: -g[key]).index(next(g for g in out["aa"]["base"] if g["good"] == "tea"))
 claim(rank("vpb") <= 2 and rank("hops") <= 2, "tea is among the goods worth the most for their bulk, and already travels about as far as any")
+by_people = sorted(out["tiles"], key=lambda t: t["people"])
+fifth = max(1, round(len(by_people) / 5))
+claim(sum(t["land"] for t in by_people[-fifth:]) > 2 * sum(t["land"] for t in by_people[:fifth]), "crowded tiles have dear land")
 
 json.dump(out, open(OUT, "w"), separators=(",", ":"))
 print(f"{len(json.dumps(out))} bytes of data; goods {goods}")
