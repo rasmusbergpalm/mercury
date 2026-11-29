@@ -31,7 +31,10 @@ func init() {
 // settled at that cost: how far trade reaches depends on what carriage
 // costs.
 func runGravity(o *Out) {
-	costs := []float64{1, 0.5, 0.25, 0.1}
+	var costs []float64 // 1 down to 1/128, by steps of √2
+	for k := 0; k <= 14; k++ {
+		costs = append(costs, math.Pow(2, -float64(k)/2))
+	}
 	runs := make([]gravityRun, len(costs))
 	var jobs []func()
 	for i, c := range costs {
