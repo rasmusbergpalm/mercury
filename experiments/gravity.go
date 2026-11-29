@@ -35,21 +35,28 @@ func runGravity(o *Out) {
 	for k := 0; k <= 14; k++ {
 		costs = append(costs, math.Pow(2, -float64(k)/2))
 	}
-	runs := make([]gravityRun, len(costs))
-	var jobs []func()
-	for i, c := range costs {
-		jobs = append(jobs, func() { runs[i] = gravityAt(c) })
+	sweep := func() []gravityRun {
+		runs := make([]gravityRun, len(costs))
+		var jobs []func()
+		for i, c := range costs {
+			jobs = append(jobs, func() { runs[i] = gravityAt(c) })
+		}
+		parallel(jobs...)
+		return runs
 	}
-	parallel(jobs...)
-	o.Write("gravity.json", runs)
+	usual := sweep()
+	var fresh []gravityRun
+	withoutSpoilage(func() { fresh = sweep() })
+	o.Write("gravity.json", map[string]any{"usual": usual, "noSpoilage": fresh})
 }
 
 // gravityPair is what one tile used of another's make in a settled year.
 type gravityPair struct {
-	From, To             int
-	Flow, GDPFrom, GDPTo float64
-	Distance             float64
-	Hops                 int
+	From, To       int
+	Flow, Transit  float64 // in proportion, and transit first
+	GDPFrom, GDPTo float64
+	Distance       float64
+	Hops           int
 }
 
 // gravityRun is the gravity model at one cost of carriage.
@@ -66,71 +73,142 @@ func gravityAt(cost float64) gravityRun {
 	w := settledAt(cost)
 	n, days := len(w.Regions), 365
 	type key struct{ g, j int }
-	made := map[key]float64{}     // a tile's own make of a good
-	arrive := map[key][]float64{} // by good and destination: what arrives from each tile
-	leave := map[key]float64{}    // what leaves a tile for its neighbours
+	// what sold in each tile's market over the year, by good: its own
+	// firms' make, and what merchants brought from each neighbour; and what
+	// merchants bought there to carry on
+	local := map[key]float64{}
+	brought := map[key][]float64{}
+	carried := map[key]float64{}
+	sold := map[key]float64{}
 	price := map[key]float64{}
 	gdp := make([]float64, n)
+	offered := make([]float64, len(w.Traders))
 	for d := 0; d < days; d++ {
-		w.Step()
+		w.BeginTick()
+		w.PlanTrade()
+		// what each seller offers: a market sells the same share of every
+		// offer (Market.Clear), so these are the weights of what it sells
+		inv := map[key]float64{}
+		for j, r := range w.Regions {
+			for _, f := range r.Firms {
+				inv[key{int(f.Output), j}] += math.Max(0, f.Inventory)
+			}
+		}
+		for i, t := range w.Traders {
+			offered[i] = t.StockDest
+		}
+		w.Markets()
+		share := func(g GoodID, j int) float64 {
+			m := w.Regions[j].Markets[g]
+			if m.Supply <= 0 {
+				return 0
+			}
+			return math.Min(1, m.Demand/m.Supply)
+		}
 		for j, r := range w.Regions {
 			for _, f := range r.Firms {
 				gdp[j] += f.ValueAdded(r.Markets[f.Output].Price) / float64(days)
-				made[key{int(f.Output), j}] += f.LastOutput / float64(days)
 			}
 			for _, g := range Tradable {
-				price[key{int(g), j}] += r.Markets[g].Price / float64(days)
+				k := key{int(g), j}
+				q := inv[k] * share(g, j) / float64(days)
+				local[k] += q
+				sold[k] += q
+				price[k] += r.Markets[g].Price / float64(days)
 			}
 		}
-		for _, t := range w.Traders {
+		for i, t := range w.Traders {
 			k := key{int(t.Good), t.Dest.ID}
-			if arrive[k] == nil {
-				arrive[k] = make([]float64, n)
+			if brought[k] == nil {
+				brought[k] = make([]float64, n)
 			}
-			arrive[k][t.Origin.ID] += t.Shipped * t.Arriving / float64(days)
-			leave[key{int(t.Good), t.Origin.ID}] += t.Shipped / float64(days)
+			q := offered[i] * share(t.Good, t.Dest.ID) / float64(days)
+			brought[k][t.Origin.ID] += q
+			sold[k] += q
+			carried[key{int(t.Good), t.Origin.ID}] += t.Bought / float64(days)
 		}
+		w.Ship()
+		w.Produce()
+		w.EndTick()
 	}
-	// flow[o][j]: the value of what tile j uses, made in tile o
-	flow := make([][]float64, n)
+	// flow[o][j]: the value of what tile j uses, made in tile o. A good
+	// sold in a market is the same whoever made it, so where what merchants
+	// carry on came from is a convention: in proportion, every buyer gets
+	// the market's mix; transit first, what merchants carry on is first
+	// what the tile brought in, and only the rest its own make, the most a
+	// convention can credit to trade from afar.
+	flow, transit := make([][]float64, n), make([][]float64, n)
 	for i := range flow {
-		flow[i] = make([]float64, n)
+		flow[i], transit[i] = make([]float64, n), make([]float64, n)
 	}
 	for _, g := range Tradable {
-		// mix[j][o]: the share of tile j's supply made in tile o
-		mix := make([][]float64, n)
-		supply := make([]float64, n)
-		for j := range mix {
-			mix[j] = make([]float64, n)
-			mix[j][j] = 1
-			supply[j] = made[key{int(g), j}]
-			for _, x := range arrive[key{int(g), j}] {
-				supply[j] += x
-			}
+		at := func(m map[key]float64, j int) float64 { return m[key{int(g), j}] }
+		// mix[j][o]: the share of what sells in tile j's market made in
+		// tile o; out[j][o]: the same of what merchants carry from it,
+		// transit first
+		mix, out := make([][]float64, n), make([][]float64, n)
+		for j := range n {
+			mix[j], out[j] = make([]float64, n), make([]float64, n)
+			mix[j][j], out[j][j] = 1, 1
 		}
 		for range 500 { // the mixes settle: each tile's own make anchors its own
-			next := make([][]float64, n)
-			for j := range next {
-				next[j] = make([]float64, n)
-				if supply[j] <= 0 {
+			nextMix, nextOut := make([][]float64, n), make([][]float64, n)
+			for j := range n {
+				nextMix[j], nextOut[j] = make([]float64, n), make([]float64, n)
+				s := at(sold, j)
+				if s <= 0 {
 					continue
 				}
-				next[j][j] = made[key{int(g), j}] / supply[j]
-				for k, x := range arrive[key{int(g), j}] {
+				nextMix[j][j] = at(local, j) / s
+				in := make([]float64, n) // what came in, by where it was made (transit first)
+				total := 0.0
+				for k, x := range brought[key{int(g), j}] {
 					if x > 0 {
+						total += x
 						for o := range n {
-							next[j][o] += x / supply[j] * mix[k][o]
+							nextMix[j][o] += x / s * mix[k][o]
+							in[o] += x * out[k][o]
 						}
 					}
 				}
+				if c := at(carried, j); c > 0 {
+					fromIn := math.Min(c, total) // carried on: what came in first
+					for o := range n {
+						if total > 0 {
+							nextOut[j][o] += fromIn / c * in[o] / total
+						}
+					}
+					nextOut[j][j] += (c - fromIn) / c
+				} else {
+					nextOut[j][j] = 1
+				}
 			}
-			mix = next
+			mix, out = nextMix, nextOut
 		}
 		for j := range n {
-			use := math.Max(0, supply[j]-leave[key{int(g), j}]) // what stays in tile j
+			p := at(price, j)
+			use := math.Max(0, at(sold, j)-at(carried, j)) // what stays in tile j
 			for o := range n {
-				flow[o][j] += use * mix[j][o] * price[key{int(g), j}]
+				flow[o][j] += use * mix[j][o] * p
 			}
+			// transit first: what stays is the tile's own make, and what came
+			// in beyond what merchants carried on
+			in, total := make([]float64, n), 0.0
+			for k, x := range brought[key{int(g), j}] {
+				if x > 0 {
+					total += x
+					for o := range n {
+						in[o] += x * out[k][o]
+					}
+				}
+			}
+			kept := math.Max(0, total-at(carried, j))
+			for o := range n {
+				if total > 0 {
+					transit[o][j] += kept * in[o] / total * p
+				}
+			}
+			transit[j][j] += math.Max(0, use-kept) * p
 		}
 	}
 	dist, hops := cheapest(w)
@@ -138,7 +216,7 @@ func gravityAt(cost float64) gravityRun {
 	for a := range n {
 		for b := range n {
 			if a != b && flow[a][b] > 1e-6 {
-				pairs = append(pairs, gravityPair{a, b, flow[a][b], gdp[a], gdp[b], dist[a][b], hops[a][b]})
+				pairs = append(pairs, gravityPair{a, b, flow[a][b], transit[a][b], gdp[a], gdp[b], dist[a][b], hops[a][b]})
 			}
 		}
 	}
