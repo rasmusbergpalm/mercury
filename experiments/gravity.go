@@ -61,10 +61,13 @@ func runGravity(o *Out) {
 	o.Write("gravity.json", map[string]any{"usual": usual, "noSpoilage": fresh, "allRoutes": all})
 }
 
-// gravityPair is what one tile used of another's make in a settled year.
+// gravityPair is one ordered pair of tiles over a settled year: the value
+// of what merchants on the route between them sold at its end (its trade),
+// and what the second used of the first's make, traced through the relays.
 type gravityPair struct {
 	From, To       int
-	Flow, Transit  float64 // in proportion, and transit first
+	Route          float64 // what the route's merchants sold at its end, £ a day
+	Flow, Transit  float64 // what the buyer used of the maker's make: in proportion, and transit first
 	GDPFrom, GDPTo float64
 	Distance       float64
 	Hops           int
@@ -128,6 +131,10 @@ func gravityOn(w *World, cost float64) gravityRun {
 	price := map[key]float64{}
 	gdp := make([]float64, n)
 	offered := make([]float64, len(w.Traders))
+	route := make([][]float64, n)
+	for i := range route {
+		route[i] = make([]float64, n)
+	}
 	for d := 0; d < days; d++ {
 		w.BeginTick()
 		w.PlanTrade()
@@ -169,6 +176,7 @@ func gravityOn(w *World, cost float64) gravityRun {
 			}
 			q := offered[i] * share(t.Good, t.Dest.ID) / float64(days)
 			brought[k][t.Origin.ID] += q
+			route[t.Origin.ID][t.Dest.ID] += q * t.Dest.Markets[t.Good].Price
 			sold[k] += q
 			carried[key{int(t.Good), t.Origin.ID}] += t.Bought / float64(days)
 		}
@@ -260,8 +268,8 @@ func gravityOn(w *World, cost float64) gravityRun {
 	var pairs []gravityPair
 	for a := range n {
 		for b := range n {
-			if a != b && flow[a][b] > 1e-6 {
-				pairs = append(pairs, gravityPair{a, b, flow[a][b], transit[a][b], gdp[a], gdp[b], dist[a][b], hops[a][b]})
+			if a != b && (flow[a][b] > 1e-6 || route[a][b] > 1e-6) {
+				pairs = append(pairs, gravityPair{a, b, route[a][b], flow[a][b], transit[a][b], gdp[a], gdp[b], dist[a][b], hops[a][b]})
 			}
 		}
 	}
