@@ -26,8 +26,41 @@ func init() {
 // each other tile follows, and so what each tile uses of what each other
 // made, at the price it pays. The distance between two tiles is the
 // cheapest path between them in hops (each lane's cost of carriage).
+//
+// It runs at the usual cost of carriage and at cheaper ones, each on a map
+// settled at that cost: how far trade reaches depends on what carriage
+// costs.
 func runGravity(o *Out) {
-	w := settled()
+	costs := []float64{1, 0.5, 0.25, 0.1}
+	runs := make([]gravityRun, len(costs))
+	var jobs []func()
+	for i, c := range costs {
+		jobs = append(jobs, func() { runs[i] = gravityAt(c) })
+	}
+	parallel(jobs...)
+	o.Write("gravity.json", runs)
+}
+
+// gravityPair is what one tile used of another's make in a settled year.
+type gravityPair struct {
+	From, To             int
+	Flow, GDPFrom, GDPTo float64
+	Distance             float64
+	Hops                 int
+}
+
+// gravityRun is the gravity model at one cost of carriage.
+type gravityRun struct {
+	Cost     float64
+	Pairs    []gravityPair
+	Coef     []float64 // a constant, log GDP of maker and buyer, log distance
+	R2       float64
+	OwnShare float64 // the share of what the tiles use that they made themselves
+}
+
+// gravityAt traces a settled year's trade at a cost of carriage.
+func gravityAt(cost float64) gravityRun {
+	w := settledAt(cost)
 	n, days := len(w.Regions), 365
 	type key struct{ g, j int }
 	made := map[key]float64{}     // a tile's own make of a good
@@ -98,17 +131,11 @@ func runGravity(o *Out) {
 		}
 	}
 	dist, hops := cheapest(w)
-	type pair struct {
-		From, To             int
-		Flow, GDPFrom, GDPTo float64
-		Distance             float64
-		Hops                 int
-	}
-	var pairs []pair
+	var pairs []gravityPair
 	for a := range n {
 		for b := range n {
 			if a != b && flow[a][b] > 1e-6 {
-				pairs = append(pairs, pair{a, b, flow[a][b], gdp[a], gdp[b], dist[a][b], hops[a][b]})
+				pairs = append(pairs, gravityPair{a, b, flow[a][b], gdp[a], gdp[b], dist[a][b], hops[a][b]})
 			}
 		}
 	}
@@ -131,7 +158,7 @@ func runGravity(o *Out) {
 			}
 		}
 	}
-	o.Write("gravity.json", map[string]any{"pairs": pairs, "coef": b, "r2": r2, "tiles": n, "ownShare": own / total})
+	return gravityRun{Cost: cost, Pairs: pairs, Coef: b, R2: r2, OwnShare: own / total}
 }
 
 // cheapest is the cheapest path between every two tiles, in the lanes'
