@@ -17,16 +17,16 @@ func init() {
 // and once with a route between every two tiles, as long as the cheapest
 // path between them, so a cargo goes the whole way at once. Over a
 // settled year it records what people live on, the price gaps between
-// tiles, the work of carriage and the trade along the routes.
+// tiles, the work of carriage, each good's price in each tile, and the
+// trade: what merchants bring into each tile beyond what they carry on.
 func runRelays(o *Out) {
 	type result struct {
-		Cost                 float64
-		Every                bool
-		Routes               int
-		Living, GDPHead      float64
-		PriceGap             float64 // the spread of each good's price across tiles (sd of its log), weighted by what is made of it
-		Carriage             float64 // carriage's share of jobs
-		Trade, TradeDistance float64 // what merchants sold at the ends of their routes, £ a day, and how far a £ of it went
+		Cost            float64
+		Every           bool
+		Routes          int
+		Living, GDPHead float64
+		PriceGap        float64 // the spread of each good's price across tiles (sd of its log), weighted by what is made of it
+		Carriage        float64 // carriage's share of jobs
 		// what merchants brought into each tile beyond what they carried on
 		// from it, good by good, at its price, £ a day: each good counted
 		// once, where its journey ends, however many tiles it passed
@@ -74,11 +74,7 @@ func runRelays(o *Out) {
 					for i, t := range w.Traders { // a market sells the same share of every offer
 						m := t.Dest.Markets[t.Good]
 						if m.Supply > 0 {
-							q := offered[i] * math.Min(1, m.Demand/m.Supply) / days
-							v := q * m.Price
-							brought[t.Dest.ID][index[t.Good]] += q
-							r.Trade += v
-							r.TradeDistance += v * t.Distance
+							brought[t.Dest.ID][index[t.Good]] += offered[i] * math.Min(1, m.Demand/m.Supply) / days
 						}
 					}
 					for _, t := range w.Traders {
@@ -110,7 +106,6 @@ func runRelays(o *Out) {
 						r.Delivered += math.Max(0, brought[j][k]-carried[j][k]) * r.Prices[j][k]
 					}
 				}
-				r.TradeDistance /= r.Trade
 				r.Largest, r.Smallest = people[0], people[0]
 				for _, p := range people {
 					r.Largest, r.Smallest = math.Max(r.Largest, p), math.Min(r.Smallest, p)

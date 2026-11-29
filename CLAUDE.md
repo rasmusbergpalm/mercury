@@ -98,4 +98,6 @@ and write why next to it.
 - No backwards compatibility for saves or old code paths: the game is in
   development.
 - Writing (docs, comments, the economy page): say what things are. Stop
-  writing what they are not.
+  writing what they are not, and what they were: when something changes
+  (a mechanism, a measure, a result), describe it as it is now and drop
+  the old account rather than setting the new one against it.

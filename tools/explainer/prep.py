@@ -182,8 +182,8 @@ rank = lambda key: sorted(out["aa"]["base"], key=lambda g: -g[key]).index(next(g
 claim(rank("vpb") <= 2 and rank("hops") <= 2, "tea is among the goods worth the most for their bulk, and already travels about as far as any")
 for c in sorted({r["Cost"] for r in out["relays"]}):
     nb, ev = [next(r for r in out["relays"] if r["Cost"] == c and r["Every"] == e) for e in (False, True)]
-    claim(abs(ev["Living"] / nb["Living"] - 1) < 0.01 and abs(ev["PriceGap"] / nb["PriceGap"] - 1) < 0.1 and abs(ev["Delivered"] / nb["Delivered"] - 1) < 0.05 and ev["Trade"] < nb["Trade"],
-          "a route between every two tiles changes living standards, price gaps and the trade delivered little, and trade along the routes falls")
+    claim(abs(ev["Living"] / nb["Living"] - 1) < 0.01 and abs(ev["PriceGap"] / nb["PriceGap"] - 1) < 0.1 and abs(ev["Delivered"] / nb["Delivered"] - 1) < 0.05,
+          "a route between every two tiles changes living standards, price gaps and trade little")
 by_people = sorted(out["tiles"], key=lambda t: t["people"])
 fifth = max(1, round(len(by_people) / 5))
 claim(sum(t["land"] for t in by_people[-fifth:]) > 2 * sum(t["land"] for t in by_people[:fifth]), "crowded tiles have dear land")
