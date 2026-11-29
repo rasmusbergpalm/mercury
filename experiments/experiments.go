@@ -230,31 +230,6 @@ func withSpoilage(good string, s float64, f func()) {
 	f()
 }
 
-// withoutSpoilage runs f with nothing spoiling, in stock or on the way:
-// the maps settled before and after are the usual ones, settled afresh.
-func withoutSpoilage(f func()) {
-	was := make([]float64, len(Goods))
-	for g := range Goods {
-		was[g] = Goods[g].Spoilage
-		if !Goods[g].Service {
-			Goods[g].Spoilage = 0
-		}
-	}
-	reset := func() {
-		settledMu.Lock()
-		settledSnaps, settledOnces = map[float64]*Snapshot{}, map[float64]*sync.Once{}
-		settledMu.Unlock()
-	}
-	reset()
-	defer func() {
-		for g := range Goods {
-			Goods[g].Spoilage = was[g]
-		}
-		reset()
-	}()
-	f()
-}
-
 // parallel runs the jobs four at a time.
 func parallel(jobs ...func()) {
 	var wg sync.WaitGroup
