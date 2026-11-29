@@ -176,6 +176,7 @@ __STYLE__</style>
     <svg class="chart" id="chart-relays-carriage" role="img" aria-label="Carriage's share of jobs against the cost of carriage, neighbours only and every route"></svg>
     <svg class="chart" id="chart-relays-trade" role="img" aria-label="Trade along the routes against the cost of carriage, neighbours only and every route"></svg>
   </div>
+  <svg class="chart" id="chart-relays-prices" role="img" aria-label="Every good's price in every tile with every route, against with neighbours only"></svg>
   <div class="legend" id="legend-relays"></div>
   <p class="cap" id="cap-relays"></p>
 </div>
@@ -763,11 +764,30 @@ function drawRelays() {
   two("chart-relays-carriage", "Carriage's share of jobs", (r) => 100 * r.Carriage, (v) => `${+v.toFixed(1)}%`, 0);
   two("chart-relays-trade", "Trade along the routes, £ a day", (r) => r.Trade, (v) => `£${comma(v)}`, 0);
   legend(document.getElementById("legend-relays"), [["--s1", "merchants trade with their neighbours (as the map is)"], ["--s2", "a route between every two tiles", true]]);
+  // every good's price in every tile, both ways, at the usual cost: on the diagonal where they agree
+  {
+    const P = D.relayPrices, svg = document.getElementById("chart-relays-prices"), w = 1000, h = 360, m = { l: 56, r: 18, t: 34, b: 46 };
+    const lo = Math.min(...P.flat()), hi = Math.max(...P.flat()), l0 = Math.floor(Math.log10(lo)), l1 = Math.ceil(Math.log10(hi));
+    const X = (v) => m.l + (Math.log10(v) - l0) / (l1 - l0) * (w - m.l - m.r), Y = (v) => h - m.b - (Math.log10(v) - l0) / (l1 - l0) * (h - m.t - m.b);
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    let g = `<text x="${m.l}" y="16">Every good's price in every tile, £, at the usual cost of carriage</text>`;
+    for (let e = l0; e <= l1; e++) {
+      const v = 10 ** e, lab = v >= 1 ? `£${v}` : `£${v}`;
+      g += `<line class="grid" x1="${m.l}" x2="${w - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${lab}</text>`;
+      g += `<line class="axis" x1="${X(v)}" x2="${X(v)}" y1="${h - m.b}" y2="${h - m.b + 4}"/><text x="${X(v)}" y="${h - m.b + 18}" text-anchor="middle">${lab}</text>`;
+    }
+    g += `<line class="axis" x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}"/><text x="${(m.l + w - m.r) / 2}" y="${h - 8}" text-anchor="middle">merchants trade with their neighbours</text>`;
+    g += `<text x="14" y="${(m.t + h - m.b) / 2}" text-anchor="middle" transform="rotate(-90 14 ${(m.t + h - m.b) / 2})">a route between every two tiles</text>`;
+    g += `<line x1="${X(10 ** l0)}" y1="${Y(10 ** l0)}" x2="${X(10 ** l1)}" y2="${Y(10 ** l1)}" stroke="${css("--muted")}" stroke-dasharray="5 4"/>`;
+    for (const [a, b] of P) g += `<circle cx="${X(a)}" cy="${Y(b)}" r="3" fill="${css("--s2")}" fill-opacity=".55"/>`;
+    svg.innerHTML = g;
+  }
+  const gaps = D.relayPrices.map(([a, b]) => Math.abs(Math.log(b / a))).sort((x, y) => x - y), q = (p) => gaps[Math.round(p * (gaps.length - 1))];
   const n = D.tiles.length, goods = ev[0].Routes / (n * (n - 1)), perTile = nb[0].Routes / n;
-  document.getElementById("cap-relays").textContent = `Each point is the map settled at that cost of carriage and measured over a year. Solid: merchants trade only with their neighbours, ${comma(nb[0].Routes)} routes; dashed: a route for every good between every two tiles, ${comma(ev[0].Routes)} routes. The price gap is the spread of each good's price across the tiles (the standard deviation of its log), weighted by what is made of it.`;
+  document.getElementById("cap-relays").textContent = `Each point is the map settled at that cost of carriage and measured over a year. Solid: merchants trade only with their neighbours, ${comma(nb[0].Routes)} routes; dashed: a route for every good between every two tiles, ${comma(ev[0].Routes)} routes. Below, each dot is one good's price in one tile, averaged over the year; on the dashed line the two agree. The price gap is the spread of each good's price across the tiles (the standard deviation of its log), weighted by what is made of it.`;
   const a = nb[0], b = ev[0], c = nb[nb.length - 1], d = ev[ev.length - 1];
   const pct = (x, y) => `${Math.abs(100 * (y / x - 1)).toFixed(0)}%`;
-  document.getElementById("txt-relays").textContent = `The two economies are the same. At the usual cost of carriage people live at ${a.Living.toFixed(2)} with their neighbours' merchants and ${b.Living.toFixed(2)} with every route; their prices are as far apart, ${a.PriceGap.toFixed(3)} against ${b.PriceGap.toFixed(3)}; carriage employs ${(100 * a.Carriage).toFixed(1)}% of their workers against ${(100 * b.Carriage).toFixed(1)}%, for the goods go as far either way; and the largest tile has ${fmt(a.Largest, 0)} people against ${fmt(b.Largest, 0)}. At a sixteenth of the cost it is the same: ${c.Living.toFixed(2)} against ${d.Living.toFixed(2)}. What differs is the bookkeeping. With every route a good is sold once, at the end of its journey, instead of in every tile it passes, so the trade along the routes is ${pct(a.Trade, b.Trade)} lower and each pound of it travels ${(b.TradeDistance / a.TradeDistance).toFixed(1)} times as far. It also matters for running the model: a tile's routes to its neighbours grow with the map, routes between every two tiles with its square. This map of ${n} tiles has ${comma(a.Routes)} of the first and ${comma(b.Routes)} of the second; a map of a thousand tiles would have about ${fmt(perTile * 1000 / 1e3, 0)} thousand and ${fmt(goods * 1000 * 999 / 1e6, 0)} million.`;
+  document.getElementById("txt-relays").textContent = `The two economies are the same. At the usual cost of carriage people live at ${a.Living.toFixed(2)} with their neighbours' merchants and ${b.Living.toFixed(2)} with every route; their prices are as far apart, ${a.PriceGap.toFixed(3)} against ${b.PriceGap.toFixed(3)}; carriage employs ${(100 * a.Carriage).toFixed(1)}% of their workers against ${(100 * b.Carriage).toFixed(1)}%, for the goods go as far either way; and the largest tile has ${fmt(a.Largest, 0)} people against ${fmt(b.Largest, 0)}. At a sixteenth of the cost it is the same: ${c.Living.toFixed(2)} against ${d.Living.toFixed(2)}. Prices agree good by good and tile by tile, not only on average: of the ${comma(gaps.length)} prices of every good in every tile, half differ by less than ${(100 * q(0.5)).toFixed(1)}% between the two and nine in ten by less than ${(100 * q(0.9)).toFixed(0)}%. What differs is the bookkeeping. With every route a good is sold once, at the end of its journey, instead of in every tile it passes, so the trade along the routes is ${pct(a.Trade, b.Trade)} lower and each pound of it travels ${(b.TradeDistance / a.TradeDistance).toFixed(1)} times as far. It also matters for running the model: a tile's routes to its neighbours grow with the map, routes between every two tiles with its square. This map of ${n} tiles has ${comma(a.Routes)} of the first and ${comma(b.Routes)} of the second; a map of a thousand tiles would have about ${fmt(perTile * 1000 / 1e3, 0)} thousand and ${fmt(goods * 1000 * 999 / 1e6, 0)} million.`;
 }
 
 function drawAA() {

@@ -107,7 +107,11 @@ out["corridor"] = {"route": co["route"],
                    "trade": {k: [[int(a), int(b), round(v, 2)] for a, b, v in run[k]["Trade"]] for k in run},
                    "people": {k: [round(x, 1) for x in run[k]["People"]] for k in run}}
 # merchants trading with their neighbours only, against a route between every two tiles
-out["relays"] = [{k: (round(v, 5) if isinstance(v, float) else v) for k, v in r.items()} for r in json.load(open(f"{S}/relays.json"))]
+relays = json.load(open(f"{S}/relays.json"))
+out["relays"] = [{k: (round(v, 5) if isinstance(v, float) else v) for k, v in r.items() if k != "Prices"} for r in relays]
+# every tile's price of every good at the usual cost of carriage, both ways
+usual = {r["Every"]: r["Prices"] for r in relays if r["Cost"] == 1}
+out["relayPrices"] = [[round(a, 4), round(b, 4)] for ra, rb in zip(usual[False], usual[True]) for a, b in zip(ra, rb) if a > 0 and b > 0 and not (abs(a - 1) < 1e-9 and abs(b - 1) < 1e-9)]  # (a good nobody makes yet keeps its starting price)
 
 # a boomtown and its twin
 bt = json.load(open(f"{S}/boomtown.json"))

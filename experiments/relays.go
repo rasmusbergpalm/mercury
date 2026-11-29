@@ -24,10 +24,11 @@ func runRelays(o *Out) {
 		Every                bool
 		Routes               int
 		Living, GDPHead      float64
-		PriceGap             float64 // the spread of each good's price across tiles (sd of its log), weighted by what is made of it
-		Carriage             float64 // carriage's share of jobs
-		Trade, TradeDistance float64 // what merchants sold at the ends of their routes, £ a day, and how far a £ of it went
-		Largest, Smallest    float64 // people in the largest and smallest tiles
+		PriceGap             float64     // the spread of each good's price across tiles (sd of its log), weighted by what is made of it
+		Carriage             float64     // carriage's share of jobs
+		Trade, TradeDistance float64     // what merchants sold at the ends of their routes, £ a day, and how far a £ of it went
+		Largest, Smallest    float64     // people in the largest and smallest tiles
+		Prices               [][]float64 // each tile's price of each tradable good, averaged over the year
 	}
 	costs := []float64{1, 0.5, 0.25, 0.125, 0.0625}
 	res := make([]result, 2*len(costs))
@@ -46,6 +47,10 @@ func runRelays(o *Out) {
 				n, days := len(w.Regions), 365.0
 				offered := make([]float64, len(w.Traders))
 				people := make([]float64, n)
+				r.Prices = make([][]float64, n)
+				for j := range r.Prices {
+					r.Prices[j] = make([]float64, len(Tradable))
+				}
 				var util, gdp, carriers, workers, pop float64
 				for range int(days) {
 					w.BeginTick()
@@ -65,6 +70,9 @@ func runRelays(o *Out) {
 					w.Ship()
 					w.Produce()
 					for j, x := range w.Regions {
+						for k, g := range Tradable {
+							r.Prices[j][k] += x.Markets[g].Price / days
+						}
 						p := x.Population()
 						people[j] += p / days
 						pop += p / days
