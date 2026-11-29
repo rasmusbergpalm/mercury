@@ -41,10 +41,10 @@ __STYLE__</style>
 <p>Every tile has a set of firms: farms, mines and forests that only work where the land allows, mills, smithies, tailors and breweries that can work anywhere, and its houses, which let shelter to its people. A firm hires labour from the tile's people, buys its inputs in the tile's market, and sells what it makes there. Its output follows a Cobb–Douglas production function:</p>
 <p class="eq">output = TFP × levels<sup>1−s</sup> × labour<sup>a</sup> × input₁<sup>b</sup> × input₂<sup>c</sup> …, with a + b + c + … = s &lt; 1</p>
 <p>TFP is the recipe's productivity; <em>levels</em> are the firm's buildings, its capital; and each exponent is how much its factor counts.</p>
-<div class="agent"><h4>The firm</h4><dl>
-<dt>wants</dt><dd>the most profit today, at today's prices</dd>
-<dt>knows</dt><dd>its tile's prices and wage, and its own buildings, methods and cash</dd>
-<dt>decides</dt><dd>how many workers to hire and how much of each input to buy, with the buildings it has that day and no more than the cash it holds</dd>
+<div class="agent"><h4>The firms</h4><dl>
+<dt>want</dt><dd>the most profit today, at today's prices</dd>
+<dt>know</dt><dd>their tile's prices and wage, and their own buildings, methods and cash</dd>
+<dt>decide</dt><dd>how many workers to hire and how much of each input to buy, with the buildings they have that day and no more than the cash they hold</dd>
 </dl></div>
 <p>How much does a firm make? Each day it looks at the prices in its tile, today's price for its good, the wage, and the prices of its inputs, and plans to make what pays best at those prices. It hires workers and buys inputs until the last worker or the last ton of coal adds exactly as much to its sales as it costs. Its target is the textbook competitive one: it makes up to the point where the price equals its marginal cost. It does this because it takes the price as given. A tile's "brewery" is not one firm but the tile's whole brewing industry, many small brewers none of whom can move the price of beer by brewing more or less, so it acts as a competitive industry does.</p>
 <p>Owners add a level when the firm earns more than a level costs, and the exponents add up to less than one. So each extra worker in a given building adds less than the one before. <span class="ref" data-fig="firm"></span> shows this diminishing return for a single level, holding the other inputs at one unit each.</p>
@@ -88,15 +88,15 @@ __STYLE__</style>
 <section id="people">
 <div class="col">
 <h2><span class="no">II.</span>People: workers and owners</h2>
-<div class="agent"><h4>The worker</h4><dl>
-<dt>wants</dt><dd>the best living it can afford: the most utility for what it spends, utility being the sum over its needs of weight × log(1 + what it has of it ÷ what it needs of it)</dd>
-<dt>knows</dt><dd>its tile's prices and wage, its own cash, and how well people live in the neighbouring tiles</dd>
-<dt>decides</dt><dd>how to spend a twentieth of its cash each day (the rest is savings that carry it through a bad month), across all its needs and the goods that meet each; and whether to move towards a neighbour where people live better, as a few do each day, more when the gap is wide and the journey cheap</dd>
+<div class="agent"><h4>The workers</h4><dl>
+<dt>want</dt><dd>the best living they can afford: the most utility for what they spend, utility being the sum over their needs of weight × log(1 + what they have of it ÷ what they need of it)</dd>
+<dt>know</dt><dd>their tile's prices and wage, their own cash, and how well people live in the neighbouring tiles</dd>
+<dt>decide</dt><dd>how to spend a twentieth of their cash each day (the rest is savings that carry them through a bad month), across all their needs and the goods that meet each; and whether to move towards a neighbour where people live better, as a few do each day, more when the gap is wide and the journey cheap</dd>
 </dl></div>
-<div class="agent"><h4>The owner</h4><dl>
-<dt>wants</dt><dd>a return on its capital: a new level must repay its cost within ten years of profit, about 10% a year, what nineteenth-century firms asked of new works</dd>
-<dt>knows</dt><dd>what each of its tile's firms earns, and what a level of each of their methods would earn at today's prices</dd>
-<dt>decides</dt><dd>to build where a level would pay, to refit one to a better method where the difference pays, or to let a level that keeps losing money go. It adds capital in proportion to how far a new level repays its cost (Tobin's q): a level that repays twice what it asks has it add a tenth of its capital in a year, one that barely repays it hardly any, and a new level takes at least nine months to build. It also takes as dividends the firms' and merchants' cash beyond what they need, and puts cash in when one runs short</dd>
+<div class="agent"><h4>The owners</h4><dl>
+<dt>want</dt><dd>a return on their capital: a new level must repay its cost within ten years of profit, about 10% a year, what nineteenth-century firms asked of new works</dd>
+<dt>know</dt><dd>what each of their tile's firms earns, and what a level of each of its methods would earn at today's prices</dd>
+<dt>decide</dt><dd>to build where a level would pay, to refit one to a better method where the difference pays, or to let a level that keeps losing money go. They add capital in proportion to how far a new level repays its cost (Tobin's q): a level that repays twice what they ask has them add a tenth of their capital in a year, one that barely repays it hardly any, and a new level takes at least nine months to build. They also take as dividends the firms' and merchants' cash beyond what those need, and put cash in when one runs short</dd>
 </dl></div>
 <p>Each tile's people are of two kinds: workers, who work for its firms at the going wage, and owners, one person in twenty-five, who own the firms and live off their profits. Both spend their income on needs in three tiers: basic needs (food, clothing, heat and shelter), then comforts, then luxuries. How well they meet those needs is their <em>living standard</em>, their utility per person. Within a need, goods substitute for each other: bread and potatoes both meet the need for staples, meat and fish for protein, wood and coal for heat; shelter is a tile's own houses, let at a rent. People spend each day to get the most out of their income at today's prices. (People also multiply when they eat well; on this page that is switched off, so that the experiments compare like with like.)</p>
 <p>So when one good gets dear, people buy its substitute. To see it, a blight was let loose on the map's potatoes: every potato farm makes half what it did, as in the potato blight of the 1840s. <span class="ref" data-fig="blight"></span> compares it with a run without the blight.</p>
@@ -127,11 +127,11 @@ __STYLE__</style>
 <div class="col">
 <h2><span class="no">III.</span>Markets set prices; merchants move goods</h2>
 <p>The agents trade in markets: every tile has one for every good and one for labour. Each day a market takes everyone's orders at today's price. If buyers want more than sellers offer, each buyer gets the same share of what was offered, and the other way round. Then the price moves by the excess, up when buyers wanted more and down when sellers did, by at most a tenth of the gap a day; the wage moves the same way, up when firms want more hands than there are. Rents move a tenth as fast, as rents let by the quarter or the year did.</p>
-<p>Between neighbouring tiles run merchants. A merchant buys a good where it is cheap and ships it to a neighbour where it is dear, if the price gap pays for the journey. Shipping uses up <em>transport</em>, a good of its own: carters, horses, boats and later railways, made by transport firms from labour. Each unit carried needs transport in proportion to the distance and the good's bulk, and perishables lose part of themselves on the way. Merchants trade only with neighbours; a good crosses the map by being sold on from tile to tile. Each tile's merchants are one trading house, with one purse and a route for every good to every neighbour.</p>
-<div class="agent"><h4>The trading house</h4><dl>
-<dt>wants</dt><dd>to buy cheap and sell dear: a route earns the price where it sells, on what arrives, less the price where it buys and the transport it needs</dd>
-<dt>knows</dt><dd>the prices at both ends of each of its routes, and what is still unsold at the far end</dd>
-<dt>decides</dt><dd>how much to buy on each route: a little more each day while the margin is positive, a little less when it isn't, and less again when goods are left unsold at the far end. When its purse is short, it funds the routes with the best margins first</dd>
+<p>Between neighbouring tiles run merchants. A merchant buys a good where it is cheap and ships it to a neighbour where it is dear, if the price gap pays for the journey. Shipping uses up <em>transport</em>, a good of its own: carters, horses, boats and later railways, made by transport firms from labour. Each unit carried needs transport in proportion to the distance and the good's bulk, and perishables lose part of themselves on the way. Merchants trade only with neighbours; a good crosses the map by being sold on from tile to tile. Each tile's merchants share one purse, with a route for every good to every neighbour.</p>
+<div class="agent"><h4>The merchants</h4><dl>
+<dt>want</dt><dd>to buy cheap and sell dear: a route earns the price where it sells, on what arrives, less the price where it buys and the transport it needs</dd>
+<dt>know</dt><dd>the prices at both ends of each of their routes, and what is still unsold at the far end</dd>
+<dt>decide</dt><dd>how much to buy on each route: a little more each day while the margin is positive, a little less when it isn't, and less again when goods are left unsold at the far end. When their purse is short, they fund the routes with the best margins first</dd>
 </dl></div>
 </div>
 
