@@ -47,7 +47,18 @@ func runGravity(o *Out) {
 	usual := sweep()
 	var fresh []gravityRun
 	withoutSpoilage(func() { fresh = sweep() })
-	o.Write("gravity.json", map[string]any{"usual": usual, "noSpoilage": fresh})
+	// every route, at every fourth cost
+	var allCosts []float64
+	for k := 0; k <= 14; k += 4 {
+		allCosts = append(allCosts, math.Pow(2, -float64(k)/2))
+	}
+	all := make([]gravityRun, len(allCosts))
+	var jobs []func()
+	for i, c := range allCosts {
+		jobs = append(jobs, func() { all[i] = gravityAllRoutesAt(c) })
+	}
+	parallel(jobs...)
+	o.Write("gravity.json", map[string]any{"usual": usual, "noSpoilage": fresh, "allRoutes": all})
 }
 
 // gravityPair is what one tile used of another's make in a settled year.
@@ -69,8 +80,42 @@ type gravityRun struct {
 }
 
 // gravityAt traces a settled year's trade at a cost of carriage.
-func gravityAt(cost float64) gravityRun {
-	w := settledAt(cost)
+func gravityAt(cost float64) gravityRun { return gravityOn(settledAt(cost), cost) }
+
+// gravityAllRoutesAt is gravityAt with a merchant route from every tile to
+// every other, not only to its neighbours, each as long as the cheapest
+// path between them: a cargo goes the whole way at once, as Canton's tea
+// came to London, instead of being sold and bought again at every tile on
+// the way. The map settles with them.
+func gravityAllRoutesAt(cost float64) gravityRun {
+	w := worldAt(cost)
+	dist, _ := cheapest(w)
+	near := map[[2]int]bool{}
+	for _, l := range w.Links {
+		near[[2]int{l.A, l.B}], near[[2]int{l.B, l.A}] = true, true
+	}
+	var added []*Trader
+	for a, ra := range w.Regions {
+		for b, rb := range w.Regions {
+			if a == b || near[[2]int{a, b}] {
+				continue
+			}
+			for _, g := range Tradable {
+				t := NewTrader(g, ra, rb, dist[a][b], cost)
+				t.FixedDistance = true
+				added = append(added, t)
+			}
+		}
+	}
+	w.AddTraders(added)
+	for d := 0; d < settle; d++ {
+		w.Step()
+	}
+	return gravityOn(w, cost)
+}
+
+// gravityOn traces a settled year's trade on w, settled at a cost of carriage.
+func gravityOn(w *World, cost float64) gravityRun {
 	n, days := len(w.Regions), 365
 	type key struct{ g, j int }
 	// what sold in each tile's market over the year, by good: its own
