@@ -165,6 +165,23 @@ __STYLE__</style>
   <div class="legend" id="legend-landed"></div>
   <p class="cap" id="cap-landed"></p>
 </div>
+<div class="col">
+<p>Merchants deal only with their neighbours, so a good bound for a tile three hops away is bought and sold again in every tile on the way. Does that hold trade back? If prices settle at the neighbour's price plus carriage, a chain of neighbours does what one merchant carrying the good the whole way would: the carriage adds up along the path, and the merchants in between, competing with each other, earn no more than it. To test it, the map was settled twice at each of five costs of carriage: once as it is, and once with a route for every good between every two tiles, as long as the cheapest path between them. <span class="ref" data-fig="relays"></span> compares the two.</p>
+</div>
+<div class="figure" id="fig-relays">
+  <div class="head"><span class="plate"></span><h3>Trading only with neighbours loses nothing</h3></div>
+  <div class="grid2">
+    <svg class="chart" id="chart-relays-living" role="img" aria-label="Living standard against the cost of carriage, neighbours only and every route"></svg>
+    <svg class="chart" id="chart-relays-gap" role="img" aria-label="Price gap between tiles against the cost of carriage, neighbours only and every route"></svg>
+    <svg class="chart" id="chart-relays-carriage" role="img" aria-label="Carriage's share of jobs against the cost of carriage, neighbours only and every route"></svg>
+    <svg class="chart" id="chart-relays-trade" role="img" aria-label="Trade along the routes against the cost of carriage, neighbours only and every route"></svg>
+  </div>
+  <div class="legend" id="legend-relays"></div>
+  <p class="cap" id="cap-relays"></p>
+</div>
+<div class="col">
+<p id="txt-relays"></p>
+</div>
 
 <div class="col">
 <p>Carriage is paid per unit carried, in proportion to the distance and the good's bulk, not to its value. Carrying a chest of tea costs as much as a chest of potatoes, but the tea is worth far more, so the same carriage is a small share of its price. Alchian and Allen pointed out the consequence in 1964: per-unit transport costs make goods worth much for their bulk travel further than cheap, bulky ones. Hummels and Skiba confirmed it in trade data forty years later, under the title "Shipping the good apples out".</p>
@@ -733,6 +750,26 @@ function drawLanded() {
 }
 
 // ---- the aa plate: the Alchian-Allen effect ---------------------------------------------------
+// ---- neighbours only against a route between every two tiles -----------------------------------------
+function drawRelays() {
+  const R = D.relays, runs = (every) => R.filter((r) => r.Every === every).sort((a, b) => b.Cost - a.Cost);
+  const nb = runs(false), ev = runs(true), costs = nb.map((r) => r.Cost);
+  const comma = (v) => Math.round(v).toLocaleString("en-GB");
+  const cfg = { xLog: true, xRev: true, xTicks: costs, xFmt: (v) => (v >= 1 ? "×1" : `×1/${Math.round(1 / v)}`), xLabel: "cost of carriage, the usual to a sixteenth", w: 480, h: 280 };
+  const two = (id, title, f, yFmt, yMin) => lineChart(document.getElementById(id), { ...cfg, title, yFmt, yMin, series: [
+      { pts: nb.map((r) => [r.Cost, f(r)]), color: "--s1" }, { pts: ev.map((r) => [r.Cost, f(r)]), color: "--s2", dash: "6 4" }] });
+  two("chart-relays-living", "Living standard", (r) => r.Living, (v) => v.toFixed(1));
+  two("chart-relays-gap", "Price gap between tiles", (r) => r.PriceGap, (v) => v.toFixed(2), 0);
+  two("chart-relays-carriage", "Carriage's share of jobs", (r) => 100 * r.Carriage, (v) => `${+v.toFixed(1)}%`, 0);
+  two("chart-relays-trade", "Trade along the routes, £ a day", (r) => r.Trade, (v) => `£${comma(v)}`, 0);
+  legend(document.getElementById("legend-relays"), [["--s1", "merchants trade with their neighbours (as the map is)"], ["--s2", "a route between every two tiles", true]]);
+  const n = D.tiles.length, goods = ev[0].Routes / (n * (n - 1)), perTile = nb[0].Routes / n;
+  document.getElementById("cap-relays").textContent = `Each point is the map settled at that cost of carriage and measured over a year. Solid: merchants trade only with their neighbours, ${comma(nb[0].Routes)} routes; dashed: a route for every good between every two tiles, ${comma(ev[0].Routes)} routes. The price gap is the spread of each good's price across the tiles (the standard deviation of its log), weighted by what is made of it.`;
+  const a = nb[0], b = ev[0], c = nb[nb.length - 1], d = ev[ev.length - 1];
+  const pct = (x, y) => `${Math.abs(100 * (y / x - 1)).toFixed(0)}%`;
+  document.getElementById("txt-relays").textContent = `The two economies are the same. At the usual cost of carriage people live at ${a.Living.toFixed(2)} with their neighbours' merchants and ${b.Living.toFixed(2)} with every route; their prices are as far apart, ${a.PriceGap.toFixed(3)} against ${b.PriceGap.toFixed(3)}; carriage employs ${(100 * a.Carriage).toFixed(1)}% of their workers against ${(100 * b.Carriage).toFixed(1)}%, for the goods go as far either way; and the largest tile has ${fmt(a.Largest, 0)} people against ${fmt(b.Largest, 0)}. At a sixteenth of the cost it is the same: ${c.Living.toFixed(2)} against ${d.Living.toFixed(2)}. What differs is the bookkeeping. With every route a good is sold once, at the end of its journey, instead of in every tile it passes, so the trade along the routes is ${pct(a.Trade, b.Trade)} lower and each pound of it travels ${(b.TradeDistance / a.TradeDistance).toFixed(1)} times as far. It also matters for running the model: a tile's routes to its neighbours grow with the map, routes between every two tiles with its square. This map of ${n} tiles has ${comma(a.Routes)} of the first and ${comma(b.Routes)} of the second; a map of a thousand tiles would have about ${fmt(perTile * 1000 / 1e3, 0)} thousand and ${fmt(goods * 1000 * 999 / 1e6, 0)} million.`;
+}
+
 function drawAA() {
   const A = D.aa, svg = document.getElementById("chart-aa");
   const all = A.base.concat(...Object.values(A.moves));
@@ -1232,7 +1269,7 @@ const roman = (n) => [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]].reduc
 document.querySelectorAll(".figure").forEach((f, i) => { const p = f.querySelector(".plate"); if (p) p.textContent = `Plate ${roman(i + 1)}`; });
 document.querySelectorAll(".ref").forEach((r) => { const f = document.getElementById(`fig-${r.dataset.fig}`); r.textContent = f ? f.querySelector(".plate").textContent : "a plate below"; });
 
-function drawAll() { drawWorld(); drawFirm(); drawMonopoly(); drawSites(); drawVA(); drawPrice(); drawLanded(); drawAA(); drawSweep(); drawFPE(); drawSpec(); drawBlight(); drawEngel(); drawShock(); drawEven(); drawLand(); drawBoomtown(); drawBoom(); drawCorridor(); drawMoney(); drawDoubling(); drawVelocity(); drawProductivity(); drawCornLaws(); drawBrexit(); drawStarlanes(); }
+function drawAll() { drawWorld(); drawFirm(); drawMonopoly(); drawSites(); drawVA(); drawPrice(); drawLanded(); drawRelays(); drawAA(); drawSweep(); drawFPE(); drawSpec(); drawBlight(); drawEngel(); drawShock(); drawEven(); drawLand(); drawBoomtown(); drawBoom(); drawCorridor(); drawMoney(); drawDoubling(); drawVelocity(); drawProductivity(); drawCornLaws(); drawBrexit(); drawStarlanes(); }
 inspect(picked);
 drawAll();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);

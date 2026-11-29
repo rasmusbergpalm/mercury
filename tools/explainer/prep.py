@@ -106,6 +106,9 @@ run = {r["Name"]: r for r in co["runs"]}
 out["corridor"] = {"route": co["route"],
                    "trade": {k: [[int(a), int(b), round(v, 2)] for a, b, v in run[k]["Trade"]] for k in run},
                    "people": {k: [round(x, 1) for x in run[k]["People"]] for k in run}}
+# merchants trading with their neighbours only, against a route between every two tiles
+out["relays"] = [{k: (round(v, 5) if isinstance(v, float) else v) for k, v in r.items()} for r in json.load(open(f"{S}/relays.json"))]
+
 # a boomtown and its twin
 bt = json.load(open(f"{S}/boomtown.json"))
 out["boomtown"] = {"tile": bt["tile"], **{run: {k: [round(x, 4) for x in v] for k, v in bt[run].items()} for run in ("control", "built")}}
@@ -173,6 +176,10 @@ top = max(gain, key=lambda x: x[1])[0]
 claim(3 <= top <= 6 and gain[-1][1] <= max(g for _, g in gain), "the coal boom levels off beyond about four times")
 rank = lambda key: sorted(out["aa"]["base"], key=lambda g: -g[key]).index(next(g for g in out["aa"]["base"] if g["good"] == "tea"))
 claim(rank("vpb") <= 2 and rank("hops") <= 2, "tea is among the goods worth the most for their bulk, and already travels about as far as any")
+for c in sorted({r["Cost"] for r in out["relays"]}):
+    nb, ev = [next(r for r in out["relays"] if r["Cost"] == c and r["Every"] == e) for e in (False, True)]
+    claim(abs(ev["Living"] / nb["Living"] - 1) < 0.01 and abs(ev["PriceGap"] / nb["PriceGap"] - 1) < 0.1 and ev["Trade"] < nb["Trade"],
+          "a route between every two tiles changes living standards and price gaps little, and trade along the routes falls")
 by_people = sorted(out["tiles"], key=lambda t: t["people"])
 fifth = max(1, round(len(by_people) / 5))
 claim(sum(t["land"] for t in by_people[-fifth:]) > 2 * sum(t["land"] for t in by_people[:fifth]), "crowded tiles have dear land")
