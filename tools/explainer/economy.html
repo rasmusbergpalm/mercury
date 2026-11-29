@@ -167,7 +167,7 @@ __STYLE__</style>
     <svg class="chart" id="chart-relays-living" role="img" aria-label="Living standard against the cost of carriage, neighbours only and every route"></svg>
     <svg class="chart" id="chart-relays-gap" role="img" aria-label="Price gap between tiles against the cost of carriage, neighbours only and every route"></svg>
     <svg class="chart" id="chart-relays-carriage" role="img" aria-label="Carriage's share of jobs against the cost of carriage, neighbours only and every route"></svg>
-    <svg class="chart" id="chart-relays-trade" role="img" aria-label="Trade, each good counted where its journey ends, against the cost of carriage, neighbours only and every route"></svg>
+    <svg class="chart" id="chart-relays-trade" role="img" aria-label="Trade against the cost of carriage, neighbours only and every route"></svg>
   </div>
   <svg class="chart" id="chart-relays-prices" role="img" aria-label="Every good's price in every tile with every route, against with neighbours only"></svg>
   <div class="legend" id="legend-relays"></div>
@@ -755,7 +755,7 @@ function drawRelays() {
   two("chart-relays-living", "Living standard", (r) => r.Living, (v) => v.toFixed(1));
   two("chart-relays-gap", "Price gap between tiles", (r) => r.PriceGap, (v) => v.toFixed(2), 0);
   two("chart-relays-carriage", "Carriage's share of jobs", (r) => 100 * r.Carriage, (v) => `${+v.toFixed(1)}%`, 0);
-  two("chart-relays-trade", "Trade, each good counted where it ends its journey, £ a day", (r) => r.Delivered, (v) => `£${comma(v)}`, 0);
+  two("chart-relays-trade", "Trade, £ a day", (r) => r.Delivered, (v) => `£${comma(v)}`, 0);
   legend(document.getElementById("legend-relays"), [["--s1", "merchants trade with their neighbours (as the map is)"], ["--s2", "a route between every two tiles", true]]);
   // every good's price in every tile, both ways, at the usual cost: on the diagonal where they agree
   {
@@ -776,7 +776,7 @@ function drawRelays() {
     svg.innerHTML = g;
   }
   const n = D.tiles.length, goods = ev[0].Routes / (n * (n - 1)), perTile = nb[0].Routes / n;
-  document.getElementById("cap-relays").textContent = `Each point is the map settled at that cost of carriage and measured over a year. Solid: merchants trade only with their neighbours, ${comma(nb[0].Routes)} routes; dashed: a route for every good between every two tiles, ${comma(ev[0].Routes)} routes. Trade counts each good once, where its journey ends: what merchants bring into a tile beyond what they carry on from it. Below, each dot is one good's price in one tile, averaged over the year; on the dashed line the two agree. The price gap is the spread of each good's price across the tiles (the standard deviation of its log), weighted by what is made of it.`;
+  document.getElementById("cap-relays").textContent = `Each point is the map settled at that cost of carriage and measured over a year. Solid: merchants trade only with their neighbours, ${comma(nb[0].Routes)} routes; dashed: a route for every good between every two tiles, ${comma(ev[0].Routes)} routes. Below, each dot is one good's price in one tile, averaged over the year; on the dashed line the two agree.`;
   const a = nb[0], b = ev[0];
   document.getElementById("txt-relays").textContent = `In practice the two economies come out about the same. Trading with neighbours alone is also what lets the model grow: a tile's routes to its neighbours grow with the map, routes between every two tiles with its square. This map of ${n} tiles has ${comma(a.Routes)} of the first and ${comma(b.Routes)} of the second; a map of a thousand tiles would have about ${fmt(perTile * 1000 / 1e3, 0)} thousand and ${fmt(goods * 1000 * 999 / 1e6, 0)} million.`;
 }
