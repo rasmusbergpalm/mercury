@@ -155,7 +155,7 @@ var Letters = map[byte]string{
 // Coast is the terrain of a tile on the sea, with its fishery.
 const Coast = "coast"
 
-// SeaMove is what carrying goods past a tile on the sea costs, against 1
+// SeaMove is what transport past a tile on the sea costs, against 1
 // over land: in 1820 a ton went about four times as far by ship as by
 // cart for the same money.
 const SeaMove = 0.25

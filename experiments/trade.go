@@ -16,7 +16,7 @@ func runTrade(o *Out) {
 	// the map's; on workers, since at high costs prices differ so much
 	// between tiles that output values can't be compared),
 	// and each tile's share of workers on farms (comparative advantage: with
-	// cheap carriage, farming moves to the land best at it)
+	// cheap transport, farming moves to the land best at it)
 	type tradeRun struct {
 		Cost           float64
 		Migration      bool

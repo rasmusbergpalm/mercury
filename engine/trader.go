@@ -43,24 +43,24 @@ type Trader struct {
 	proceeds, duty float64
 	slot           int // its place in its house's routes
 
-	Origin, Dest  *Region
-	TransportCost float64 // multiplier on every hop
-	FixedDistance bool    // its distance is its own, not its link's hop (a sea route between ports, say)
-	link          int     // the link it runs along (Economy.Links), or -1 for none
-	Distance      float64
-	Tariff        float64 // import duty, a share of the price, paid where it sells (into the destination's Duties)
-	Closed        bool    // embargoed: it may not trade
-	Arriving      float64
-	Bought        float64 // bought this tick
-	TransportQty  float64 // transport units bought this tick
-	UsedTransport float64 // transport units used up shipping today (for GDP: trade's input)
-	Shipped       float64 // last tick's shipment (as loaded)
-	Margin        float64
-	RelMargin     float64
-	DesiredSpend  float64
-	carry         float64 // transport for stock already bought, part of DesiredSpend
-	unit          float64 // cost of buying and shipping one more unit today
-	spoilage      float64
+	Origin, Dest   *Region
+	TransportCost  float64 // multiplier on every hop
+	FixedDistance  bool    // its distance is its own, not its link's hop (a sea route between ports, say)
+	link           int     // the link it runs along (Economy.Links), or -1 for none
+	Distance       float64
+	Tariff         float64 // import duty, a share of the price, paid where it sells (into the destination's Duties)
+	Closed         bool    // embargoed: it may not trade
+	Arriving       float64
+	Bought         float64 // bought this tick
+	TransportQty   float64 // transport units bought this tick
+	UsedTransport  float64 // transport units used up shipping today (for GDP: trade's input)
+	Shipped        float64 // last tick's shipment (as loaded)
+	Margin         float64
+	RelMargin      float64
+	DesiredSpend   float64
+	stockTransport float64 // transport for stock already bought, part of DesiredSpend
+	unit           float64 // cost of buying and shipping one more unit today
+	spoilage       float64
 }
 
 // A route's target purchase moves at routeSpeed with the margin's signal,
@@ -121,8 +121,8 @@ func (t *Trader) Plan() {
 		blocked = true // nobody can make it yet: there's nothing to deal in
 	}
 	if blocked {
-		t.carry, t.unit = t.StockOrigin*t.Tau*pT, 0
-		t.Q, t.Active, t.RelMargin, t.Margin, t.DesiredSpend, t.buy = qMin, false, 0, 0, t.carry, 0
+		t.stockTransport, t.unit = t.StockOrigin*t.Tau*pT, 0
+		t.Q, t.Active, t.RelMargin, t.Margin, t.DesiredSpend, t.buy = qMin, false, 0, 0, t.stockTransport, 0
 		return
 	}
 	t.Margin = pDest*t.Arriving*(1-tariff) - pOrig - t.Tau*pT
@@ -146,11 +146,11 @@ func (t *Trader) Plan() {
 		q = math.Max(0, t.Q-backlog/backlogTicks)
 	}
 	t.buy = q
-	t.carry = t.StockOrigin * t.Tau * pT
+	t.stockTransport = t.StockOrigin * t.Tau * pT
 	t.unit = pOrig + t.Tau*pT
 	// it can't buy more than the market offered (a standing bid for a good
 	// nobody sells costs nothing and mustn't make the owners fund it)
-	t.DesiredSpend = math.Min(q, po[t.Good].Supply)*t.unit + t.carry
+	t.DesiredSpend = math.Min(q, po[t.Good].Supply)*t.unit + t.stockTransport
 }
 
 // bidCost is what today's order costs if it is filled in full.

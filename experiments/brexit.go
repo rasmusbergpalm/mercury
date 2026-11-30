@@ -55,7 +55,7 @@ func runBrexit(o *Out) {
 						t.Tariff = mfnTariff(t.Good)
 					case "friction":
 						t.Tariff = mfnTariff(t.Good)
-						// more carriage for each unit: worth borderFriction of
+						// more transport for each unit: worth borderFriction of
 						// the good's price, at today's prices
 						p, pt := t.Origin.Markets[t.Good].Price, t.Origin.Markets[Transport].Price
 						t.TransportCost += borderFriction * p / (pt * t.Distance * Goods[t.Good].Bulk)
@@ -188,5 +188,5 @@ func rebateDuties(w *Economy, in func(r *Region) bool) {
 // Britain leaving the EU with no deal run from about 5% to 15% of the
 // value of goods traded; 9% is in the middle. They are real costs, paid in
 // work rather than to a treasury, so they are added to the route's
-// carriage: more transport for each unit that crosses.
+// transport: more transport for each unit that crosses.
 const borderFriction = 0.09

@@ -60,7 +60,7 @@ func Example_tax() {
 // A customs border down the middle of the map: a 30% duty on everything
 // that crosses it, both ways. Trade across the border falls, and the duty
 // piles up in the tiles where the goods are sold. (Trade is valued where
-// it is bought, the duty where it is sold, after the cost of carriage.)
+// it is bought, the duty where it is sold, after the cost of transport.)
 func Example_tariff() {
 	run := func(duty float64) (crossing, duties float64) {
 		w, m, err := example()

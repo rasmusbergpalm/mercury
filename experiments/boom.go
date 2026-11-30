@@ -16,7 +16,7 @@ func runBoom(o *Out) {
 	// miners finds its coal 1 to 10 times as easy to dig, with people free
 	// to move and with nobody moving after the map has settled (a fixed
 	// workforce). Its coal is as much cheaper
-	// to carry to its neighbours. The boom tile's workers by
+	// to transport to its neighbours. The boom tile's workers by
 	// trade, its people and its wage, averaged over the last two years.
 	type boomRun struct {
 		Boom                                     float64
@@ -59,9 +59,9 @@ func runBoom(o *Out) {
 								}
 							}
 						}
-						// ... and its coal is as much cheaper to carry away:
+						// ... and its coal is as much cheaper to transport away:
 						// a boom in a small country's export comes with the
-						// ships and railways to carry it (Norway's oil came
+						// ships and railways to transport it (Norway's oil came
 						// with its pipelines), and a tile's carters can't
 						// haul ten times the coal without them. The coal it
 						// sends to its neighbours takes 1/k the transport.

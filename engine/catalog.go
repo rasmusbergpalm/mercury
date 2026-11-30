@@ -9,7 +9,7 @@ import (
 // goods, the composites firms may use (substitutable inputs: fuel is wood
 // or coal), and the needs every pop has, with what follows from them. A
 // composite's and a need's goods are indices into Goods. Every catalog has
-// goods named "transport" (what merchants buy to carry goods) and
+// goods named "transport" (what merchants buy to move goods) and
 // "construction" (what owners build and maintain with). The engine holds
 // none of its own: examples/europe1820 and examples/starlanes each read
 // one from their data files.
@@ -20,7 +20,7 @@ type Catalog struct {
 
 	NumGoods int // len(Goods)
 	// Transport is the transport service good, which merchants buy to
-	// carry goods; Construction is building work, which owners buy to
+	// move goods; Construction is building work, which owners buy to
 	// build and maintain their works, and outside buyers for whatever they
 	// build.
 	Transport, Construction GoodID

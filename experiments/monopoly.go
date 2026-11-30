@@ -16,15 +16,15 @@ func init() {
 // how its own sales lower the price, and makes less, to sell dearer
 // (Firm.Monopoly). Brewers were a classic local monopoly (the tied
 // house). Merchants bringing beer from the neighbours compete with it as
-// far as carriage allows; so that only the cost of carriage stands in their
+// far as transport allows; so that only the cost of transport stands in their
 // way, beer here doesn't spoil (in the example economy a tenth of it is
 // lost on each hop, which keeps the local brewer safe from all but the
 // nearest rivals).
 //
-// The map settles at the normal cost of transport. Then only beer's carriage
+// The map settles at the normal cost of transport. Then only beer's transport
 // changes, from four times the normal (little trade) to nearly free, as if
 // beer were that many times as bulky (a route's transport per unit is its
-// cost times its length times the good's bulk); everything else carries as
+// cost times its length times the good's bulk); everything else is transported as
 // before, so each run is the same economy but for beer. The brewery of a
 // tile in the middle of the map becomes a monopoly, against a run where it
 // stays as it was. Its
@@ -34,7 +34,7 @@ func init() {
 // can land it there for, the brewery's output and profit, the beer brought in from other tiles, the brewery's share of the
 // beer sold in the tile, and the tile's living standard.
 func runMonopoly(o *Out) {
-	const tile = 24 // a tile that, with beer cheap to carry, would export it competitively and imports it under a monopoly
+	const tile = 24 // a tile that, with beer cheap to transport, would export it competitively and imports it under a monopoly
 	beer := G("beer")
 	type result struct {
 		Cost                   float64 // beer's cost of transport, a multiple of the normal
@@ -42,7 +42,7 @@ func runMonopoly(o *Out) {
 		Price, Output, Profit  float64 // in the tile: beer's price, and the brewery's output and profit a day
 		Imports, Share, Living float64 // beer brought in a day, the brewery's share of the beer sold in the tile, the living standard
 		Labor                  float64 // the brewery's workers
-		Landed                 float64 // the cheapest a merchant can land beer in the tile: a neighbour's price plus the carriage
+		Landed                 float64 // the cheapest a merchant can land beer in the tile: a neighbour's price plus the transport
 		Demand                 float64 // the beer the tile's own people drink a day
 	}
 	costs := []float64{4, 2, 1, 0.5, 0.25, 0.125, 0.0625, 0.03125}

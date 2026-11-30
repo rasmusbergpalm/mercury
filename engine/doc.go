@@ -1,7 +1,7 @@
 // Package engine is a deterministic, spatial, agent-based economy engine:
 // an economy (Economy) is a graph of regions, each with its own people,
-// firms and markets, linked by merchants who pay to carry goods from
-// region to region. It counts time in
+// firms and markets, linked by merchants who pay for the transport that moves
+// goods from region to region. It counts time in
 // ticks and gives them no meaning; whoever runs it says what a tick is (in
 // examples/europe1820, a day from 1820).
 //

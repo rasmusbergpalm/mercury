@@ -128,7 +128,7 @@ func (r *Region) setInfra(level int) {
 	r.Infra = level
 }
 
-// MoveCost is what carrying goods through the tile costs: over land, its
+// MoveCost is what transport through the tile costs: over land, its
 // infrastructure's MoveMult (1 with none); a coastal tile can also be
 // passed by sea, at the map's SeaMove times its nation's coastMult; the
 // cheaper way counts.

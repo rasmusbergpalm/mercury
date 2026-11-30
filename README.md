@@ -3,14 +3,14 @@
 A deterministic, spatial, agent-based economy, where transport is a good like any other: produced by workers and bought by merchants. It comes with an example economy to run: Europe around 1820.
 
 Mercury is a map of tiles. Each tile has its own people, firms and markets for labour and goods.
-Merchants carry goods between neighbouring tiles and pay for the transport
+Merchants move goods between neighbouring tiles and pay for the transport
 it takes. Firms hire workers and buy inputs, and owners build more capacity
 where it pays. People spend their income on what they need most and move to
 where they live better. Nothing is solved for: prices, wages, trade routes,
 specialisation and where people live all come out of these choices, tick by
 tick.
 
-Most trade models treat transport as an “iceberg”, where a fixed share of each shipment melts away on the way, or as a cost set from outside the model. In Mercury, carriage is made by firms like any other good and bought by merchants at a market price. So the cost of trade is an outcome of the model, not a parameter. It rises with wages and with demand for carriage, and falls with better methods of transport and better roads. When trade booms, carters compete with every other trade for workers.
+Most trade models treat transport as an “iceberg”, where a fixed share of each shipment melts away on the way, or as a cost set from outside the model. In Mercury, transport is made by firms like any other good and bought by merchants at a market price. So the cost of trade is an outcome of the model, not a parameter. It rises with wages and with demand for transport, and falls with better methods of transport and better roads. When trade booms, carters compete with every other trade for workers.
 
 From those few rules many of the textbook economics results can be reproduced:
 

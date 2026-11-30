@@ -88,7 +88,7 @@ func TestTheBetterSiteWins(t *testing.T) {
 	}
 }
 
-// Ships carry goods past coastal cells: a link costs the average of its
+// Transport past coastal cells is cheap: a link costs the average of its
 // two cells' crossings, 1 over land and SeaMove by sea.
 func TestLinksAreCheaperAlongTheCoast(t *testing.T) {
 	m, err := NewHexMap([]string{"PPPP", "PPPP", "PPPP", "PPPP"}, nil)

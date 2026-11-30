@@ -11,13 +11,13 @@ func init() {
 	register(Experiment{"relays", "merchants trading only with their neighbours against a route between every two tiles", runRelays})
 }
 
-// runRelays settles the map twice at each of several costs of carriage:
+// runRelays settles the map twice at each of several costs of transport:
 // once as it is, its merchants trading only with their neighbours, so a
 // good bound further is sold and bought again at every tile on the way;
 // and once with a route between every two tiles, as long as the cheapest
 // path between them, so a cargo goes the whole way at once. Over a
 // settled year it records what people live on, the price gaps between
-// tiles, the work of carriage, each good's price in each tile, and the
+// tiles, the work of transport, each good's price in each tile, and the
 // trade: what merchants bring into each tile beyond what they carry on.
 func runRelays(o *Out) {
 	type result struct {
@@ -26,8 +26,8 @@ func runRelays(o *Out) {
 		Routes          int
 		Living, GDPHead float64
 		PriceGap        float64 // the spread of each good's price across tiles (sd of its log), weighted by what is made of it
-		Carriage        float64 // carriage's share of jobs
-		// what merchants brought into each tile beyond what they carried on
+		Transport       float64 // transport's share of jobs
+		// what merchants brought into each tile beyond what they sent on
 		// from it, good by good, at its price, £ a day: each good counted
 		// once, where its journey ends, however many tiles it passed
 		Delivered         float64
@@ -51,19 +51,19 @@ func runRelays(o *Out) {
 				n, days := len(w.Regions), 365.0
 				offered := make([]float64, len(w.Traders))
 				people := make([]float64, n)
-				brought, carried := make([][]float64, n), make([][]float64, n)
+				brought, sent := make([][]float64, n), make([][]float64, n)
 				index := map[GoodID]int{}
 				for k, g := range Tradable {
 					index[g] = k
 				}
 				for j := range n {
-					brought[j], carried[j] = make([]float64, len(Tradable)), make([]float64, len(Tradable))
+					brought[j], sent[j] = make([]float64, len(Tradable)), make([]float64, len(Tradable))
 				}
 				r.Prices = make([][]float64, n)
 				for j := range r.Prices {
 					r.Prices[j] = make([]float64, len(Tradable))
 				}
-				var util, gdp, carriers, workers, pop float64
+				var util, gdp, transporters, workers, pop float64
 				for range int(days) {
 					w.BeginTick()
 					w.PlanTrade()
@@ -78,7 +78,7 @@ func runRelays(o *Out) {
 						}
 					}
 					for _, t := range w.Traders {
-						carried[t.Origin.ID][index[t.Good]] += t.Bought / days
+						sent[t.Origin.ID][index[t.Good]] += t.Bought / days
 					}
 					w.Ship()
 					w.Produce()
@@ -94,16 +94,16 @@ func runRelays(o *Out) {
 							gdp += f.ValueAdded(x.Markets[f.Good()].Price) / days
 							workers += f.Labor / days
 							if f.Good() == Transport {
-								carriers += f.Labor / days
+								transporters += f.Labor / days
 							}
 						}
 					}
 					w.EndTick()
 				}
-				r.Living, r.GDPHead, r.Carriage = util/pop, gdp/pop, carriers/workers
+				r.Living, r.GDPHead, r.Transport = util/pop, gdp/pop, transporters/workers
 				for j := range n {
 					for k := range Tradable {
-						r.Delivered += math.Max(0, brought[j][k]-carried[j][k]) * r.Prices[j][k]
+						r.Delivered += math.Max(0, brought[j][k]-sent[j][k]) * r.Prices[j][k]
 					}
 				}
 				r.Largest, r.Smallest = people[0], people[0]
@@ -166,7 +166,7 @@ func everyRoute(w *Economy, cost float64) {
 }
 
 // cheapestPaths is the cheapest path between every two tiles, in the
-// lanes' costs of carriage (Link.Hop).
+// lanes' costs of transport (Link.Hop).
 func cheapestPaths(w *Economy) [][]float64 {
 	n := len(w.Regions)
 	nb := make([][]Link, n)

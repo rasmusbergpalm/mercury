@@ -9,7 +9,7 @@ func init() {
 }
 
 func runAA(o *Out) {
-	// ---- the Alchian-Allen effect. With no spoilage, only carriage sets
+	// ---- the Alchian-Allen effect. With no spoilage, only transport sets
 	// how far a good goes. The goods table is changed for these runs, so
 	// their worlds are built one at a time (a route takes its good's bulk
 	// and spoilage when it is built) and then run together.

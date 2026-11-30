@@ -3,7 +3,7 @@
 // Each land cell is a tile, linked to each neighbouring land cell. A tile
 // has the sites of its terrain (Terrains); one next to the sea or the
 // grid's edge is coastal: it has the Coast's sites besides (its fishery),
-// and ships carry goods past it at SeaMove, more cheaply than over land.
+// and transport past it costs SeaMove, less than over land.
 // Crossing a cell costs 1 over land, or SeaMove for a coastal one, and a
 // link's length is the average of its two cells'. The engine knows only
 // the regions and links; the cells, terrains and coast are the map's.

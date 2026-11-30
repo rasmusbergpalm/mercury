@@ -22,7 +22,7 @@ type TradingHouse struct {
 }
 
 // Plan plans every route at current prices, then fits the orders to the
-// purse. If it can't pay for all of them, stock already bought is carried
+// purse. If it can't pay for all of them, stock already bought is shipped
 // first (as much as the purse allows), then routes are funded in order of
 // their margin, each up to what its market offered last tick: every order
 // the house places is paid for.
@@ -76,27 +76,27 @@ func (h *TradingHouse) planToday(tick int) {
 
 func (h *TradingHouse) plan(tick int) {
 	h.planToday(tick)
-	desired, full, carry := 0.0, 0.0, 0.0
+	desired, full, stockTransport := 0.0, 0.0, 0.0
 	h.Spent = 0
 	for _, t := range h.today {
 		t.Plan()
 		t.ship = 1
 		desired += t.DesiredSpend
-		full += t.bidCost() + t.carry
-		carry += t.carry
+		full += t.bidCost() + t.stockTransport
+		stockTransport += t.stockTransport
 	}
 	h.DesiredSpend = desired
 	budget := math.Max(0, 0.9*h.Cash)
 	if full <= budget {
 		return
 	}
-	if carry > budget {
+	if stockTransport > budget {
 		for _, t := range h.today { // (only today's can have stock)
-			t.ship = budget / carry
+			t.ship = budget / stockTransport
 		}
 		budget = 0
 	} else {
-		budget -= carry
+		budget -= stockTransport
 	}
 	order := make([]int, len(h.today))
 	for i := range order {

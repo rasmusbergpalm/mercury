@@ -109,7 +109,7 @@ out["corridor"] = {"route": co["route"],
 # merchants trading with their neighbours only, against a route between every two tiles
 relays = json.load(open(f"{S}/relays.json"))
 out["relays"] = [{k: (round(v, 5) if isinstance(v, float) else v) for k, v in r.items() if k != "Prices"} for r in relays]
-# every tile's price of every good at the usual cost of carriage, both ways
+# every tile's price of every good at the usual cost of transport, both ways
 usual = {r["Every"]: r["Prices"] for r in relays if r["Cost"] == 1}
 out["relayPrices"] = [[round(a, 4), round(b, 4)] for ra, rb in zip(usual[False], usual[True]) for a, b in zip(ra, rb) if a > 0 and b > 0 and not (abs(a - 1) < 1e-9 and abs(b - 1) < 1e-9)]  # (a good nobody makes yet keeps its starting price)
 
@@ -172,7 +172,7 @@ spec = [r for r in out["trade"] if not r["migration"]]
 spec.sort(key=lambda r: r["cost"])
 lo = min(range(len(spec) - 1), key=lambda i: spec[i]["spec"])
 claim(0 < lo < len(spec) - 2 and max(r["spec"] for r in spec[lo + 1:-1]) > spec[lo]["spec"],
-      "Krugman's index falls as carriage gets dear, then rises a little near autarky")
+      "Krugman's index falls as transport gets dear, then rises a little near autarky")
 coal = sorted((r for r in out["boom"] if not r["Migration"]), key=lambda r: r["Boom"])
 c0 = coal[0]["Coal"] + coal[0]["Haul"]
 gain = [(r["Boom"], (r["Coal"] + r["Haul"]) / c0) for r in coal]

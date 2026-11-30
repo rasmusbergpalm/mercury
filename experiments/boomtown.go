@@ -14,14 +14,14 @@ func init() {
 // housing, its grain and its building, its houses, and how its land is
 // shared out.
 //
-// Carriage costs a tenth of the usual, as it did for a town on canals and
+// Transport costs a tenth of the usual, as it did for a town on canals and
 // railways (Manchester had the Bridgewater Canal from 1761 and the railway
 // to Liverpool from 1830): the town's food comes in from afar, and its
 // fields are worth what their crops fetch on the wider market, so the
 // town's houses can outbid them for the land.
 func runBoomtown(o *Out) {
-	const tile = 14 // the strike experiment's tile
-	const carriage = 0.1
+	const tile = 14  // the strike experiment's tile
+	const cost = 0.1 // of transport
 	years := 10
 	type series struct {
 		Months                     []int
@@ -32,7 +32,7 @@ func runBoomtown(o *Out) {
 	housing, land := G("housing"), G("land")
 	run := func(boom bool, out *series) func() {
 		return func() {
-			w := settledAt(carriage)
+			w := settledAt(cost)
 			r := w.Regions[tile]
 			for d := settle; d < settle+years*days; d++ {
 				if d == settle && boom { // its trades: industry and services
