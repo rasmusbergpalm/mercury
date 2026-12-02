@@ -19,13 +19,18 @@ type InfraLevel struct {
 	Tech      string             // technology needed to build it, if any
 }
 
-// InfraLevels are the infrastructure grades, from none upwards.
-var InfraLevels = []InfraLevel{
-	{Name: "none", MoveMult: 1.0},
-	{Name: "road", MoveMult: 0.6, Cost: 200, Upkeep: 0.5},
-	{Name: "paved road", MoveMult: 0.4, Cost: 400, Upkeep: 1.0, Tech: "Macadam roads"},
-	{Name: "railway", MoveMult: 0.15, Cost: 600, Upkeep: 2.0, Tech: "Railways",
-		Materials: map[GoodID]float64{G("iron"): 60}},
+// InfraLevels are the infrastructure grades, from none upwards (set up
+// with the economy, setUpEconomy).
+var InfraLevels []InfraLevel
+
+func makeInfraLevels() []InfraLevel {
+	return []InfraLevel{
+		{Name: "none", MoveMult: 1.0},
+		{Name: "road", MoveMult: 0.6, Cost: 200, Upkeep: 0.5},
+		{Name: "paved road", MoveMult: 0.4, Cost: 400, Upkeep: 1.0, Tech: "Macadam roads"},
+		{Name: "railway", MoveMult: 0.15, Cost: 600, Upkeep: 2.0, Tech: "Railways",
+			Materials: map[GoodID]float64{G("iron"): 60}},
+	}
 }
 
 // Project is infrastructure being built on a tile: the next road level, or a port.
@@ -36,11 +41,12 @@ type Project struct {
 	Materials map[GoodID]float64 // other goods delivered so far
 }
 
-// Ports: what one costs. A port lets a coast tile trade directly with every
-// other port, at a cost that depends on distance at sea.
+// Ports: what one costs (its materials are set up with the economy,
+// setUpEconomy). A port lets a coast tile trade directly with every other
+// port, at a cost that depends on distance at sea.
 var (
 	PortCost      = 300.0
-	PortMaterials = map[GoodID]float64{G("wood"): 60}
+	PortMaterials map[GoodID]float64
 )
 
 // Required is the construction units the project needs in total.

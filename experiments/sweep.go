@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	. "github.com/rasmusbergpalm/mercury/economy"
+	. "github.com/rasmusbergpalm/mercury/engine"
 )
 
 func init() {
@@ -200,7 +200,7 @@ func writeSweepMap(dir string, w *World, price [][]float64, flow map[*Trader]flo
 		}
 		for g := range Goods {
 			m := r.Markets[g]
-			fmt.Fprintf(&b, "%d,%s,%d,%d,%s,%t,%s,%.5f,%t,%.4f\n", i, r.Name, r.Row, r.Col, r.Terrain, r.Coastal, Goods[g].Name, price[i][g], m.Supply > 0 && m.Demand > 0, made[g])
+			fmt.Fprintf(&b, "%d,%s,%d,%d,%s,%t,%s,%.5f,%t,%.4f\n", i, r.Name, rowOf(r), colOf(r), terrainOf(r), coastalOf(r), Goods[g].Name, price[i][g], m.Supply > 0 && m.Demand > 0, made[g])
 		}
 	}
 	if err := os.WriteFile(filepath.Join(dir, "map-prices.csv"), []byte(b.String()), 0o644); err != nil {

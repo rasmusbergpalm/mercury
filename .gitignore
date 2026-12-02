@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 /saves/
 experiments/data/records/
+/_site/
+.DS_Store

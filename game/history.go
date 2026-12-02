@@ -3,7 +3,7 @@ package game
 import (
 	"math"
 
-	"github.com/rasmusbergpalm/mercury/economy"
+	"github.com/rasmusbergpalm/mercury/engine"
 )
 
 // HistoryEvery is how often (in days) game worlds record their statistics.
@@ -261,13 +261,13 @@ func (w *World) record() {
 }
 
 // linkNationGDP links each nation's real GDP for the month (see
-// economy.World.LinkGDP).
+// engine.World.LinkGDP).
 func (w *World) linkNationGDP() {
 	levels := make([]float64, len(w.Nations))
 	for i, n := range w.Nations {
 		levels[i] = n.RealGDP
 	}
-	w.LinkGDP(func(r *economy.Region) int {
+	w.LinkGDP(func(r *engine.Region) int {
 		if n := w.Regions[r.ID].Nation; n != nil {
 			return n.ID + 1
 		}

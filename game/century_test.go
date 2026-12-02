@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
 	"math"
 	"os"
 	"path/filepath"
@@ -9,8 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/rasmusbergpalm/mercury/economy"
 )
 
 // TestCentury runs the reference experiment for changes to the economy: one
@@ -18,7 +17,7 @@ import (
 // per seed, and writes a CSV a year per seed (century-s<seed>.csv) with the
 // numbers to judge it by: people, real GDP, living standard, investment,
 // capital, returns, sector shares, techs, each production method's share of
-// its good, and the prices of machinery and fuel. tools/century_plot.py
+// its good, and the prices of machinery and fuel. game/tools/century_plot.py
 // turns the CSVs into graphs, against history and against a baseline run.
 // It only runs when asked:
 //
@@ -70,7 +69,9 @@ func TestCentury(t *testing.T) {
 // mined are the goods of mines and wells: the historical series count their
 // workers in industry, so the century's "primary" is farming, forestry and
 // fishing.
-var mined = map[GoodID]bool{G("coal"): true, G("iron ore"): true, G("clay"): true, G("oil"): true}
+func mined() map[GoodID]bool {
+	return map[GoodID]bool{G("coal"): true, G("iron ore"): true, G("clay"): true, G("oil"): true}
+}
 
 func runCentury(t *testing.T, seed int64, years int, path string) {
 	spec := DefaultGame
@@ -147,7 +148,7 @@ func runCentury(t *testing.T, seed int64, years int, path string) {
 		}
 		groups[m.Base] = append(groups[m.Base], m.Firm)
 	}
-	// the prices the production methods are designed at (tools/method_design.py)
+	// the prices the production methods are designed at (game/tools/method_design.py)
 	machinery := []string{"tools", "steam engines", "explosives", "fertilizer", "electricity", "coal", "iron", "vehicles", "oil",
 		"grain", "wood", "clay"}
 	cols := []string{"year", "pop", "gdp", "gdpHead", "living", "nominal", "invest", "investPriv", "KY", "ret", "laborShare",
@@ -161,11 +162,11 @@ func runCentury(t *testing.T, seed int64, years int, path string) {
 	for _, g := range machinery {
 		cols = append(cols, "price "+g)
 	}
-	for _, g := range Goods { // every good's price (the methods' design reads them: tools/method_design.py)
+	for _, g := range Goods { // every good's price (the methods' design reads them: game/tools/method_design.py)
 		cols = append(cols, "p "+g.Name)
 	}
 	var firms []string // and what a level of each firm makes a day
-	for _, rc := range append(append([]Recipe(nil), economy.RawRecipes...), economy.ProcessingRecipes...) {
+	for _, rc := range append(append([]Recipe(nil), europe1820.Recipes.Raw...), europe1820.Recipes.Processing...) {
 		if !slices.Contains(firms, rc.Firm) {
 			firms = append(firms, rc.Firm)
 			cols = append(cols, "rev "+rc.Firm)
@@ -275,7 +276,7 @@ func runCentury(t *testing.T, seed int64, years int, path string) {
 				}
 				levels += float64(f.Levels)
 				sector := f.Sector
-				if sector == Primary && mined[f.Output] {
+				if sector == Primary && mined()[f.Output] {
 					sector = Industry // mining is industry in the historical series (Kuznets, Maddison)
 				}
 				labor[sector] += f.Labor

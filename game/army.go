@@ -42,15 +42,20 @@ var armyGoodScale = map[string]float64{"bread": 1.5, "clothes": 4}
 
 const armyEquipmentScale = 10.0
 
-// Doctrines, from the Napoleonic corps of 1820 to combined arms.
-var Doctrines = []Doctrine{
-	{"Napoleonic corps", "", 1.0, needs("bread", 0.08, "clothes", 0.02, "arms", 0.032, "artillery", 0.004)},
-	{"Reserve army", "Mass conscription", 1.5, needs("bread", 0.08, "clothes", 0.025, "arms", 0.048, "artillery", 0.012)},
-	{"Rifle infantry", "Rifled muskets", 2.3, needs("bread", 0.09, "clothes", 0.025, "arms", 0.072, "artillery", 0.016)},
-	{"Open-order infantry", "Breech-loading rifles", 3.5, needs("bread", 0.09, "clothes", 0.03, "arms", 0.08, "artillery", 0.024, "munitions", 0.04)},
-	{"Machine-gun infantry", "Machine guns", 5.5, needs("bread", 0.1, "clothes", 0.03, "arms", 0.08, "artillery", 0.032, "munitions", 0.1)},
-	{"Combined arms", "Tanks", 9.0, needs("bread", 0.1, "clothes", 0.03, "arms", 0.08, "artillery", 0.032, "munitions", 0.12,
-		"vehicles", 0.016, "aircraft", 0.008, "oil", 0.048)},
+// Doctrines, from the Napoleonic corps of 1820 to combined arms (set up
+// with the economy, setUpEconomy).
+var Doctrines []Doctrine
+
+func makeDoctrines() []Doctrine {
+	return []Doctrine{
+		{"Napoleonic corps", "", 1.0, needs("bread", 0.08, "clothes", 0.02, "arms", 0.032, "artillery", 0.004)},
+		{"Reserve army", "Mass conscription", 1.5, needs("bread", 0.08, "clothes", 0.025, "arms", 0.048, "artillery", 0.012)},
+		{"Rifle infantry", "Rifled muskets", 2.3, needs("bread", 0.09, "clothes", 0.025, "arms", 0.072, "artillery", 0.016)},
+		{"Open-order infantry", "Breech-loading rifles", 3.5, needs("bread", 0.09, "clothes", 0.03, "arms", 0.08, "artillery", 0.024, "munitions", 0.04)},
+		{"Machine-gun infantry", "Machine guns", 5.5, needs("bread", 0.1, "clothes", 0.03, "arms", 0.08, "artillery", 0.032, "munitions", 0.1)},
+		{"Combined arms", "Tanks", 9.0, needs("bread", 0.1, "clothes", 0.03, "arms", 0.08, "artillery", 0.032, "munitions", 0.12,
+			"vehicles", 0.016, "aircraft", 0.008, "oil", 0.048)},
+	}
 }
 
 // supplyWeight is how much food and clothing count on the first rung of

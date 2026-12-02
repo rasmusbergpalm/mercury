@@ -2,15 +2,13 @@ package game
 
 import (
 	"math/rand"
-
-	"github.com/rasmusbergpalm/mercury/economy"
 )
 
 // WorldGame is the world in 1820 on about two thousand land tiles (the scale
 // of a grand-strategy map): the twelve great powers on their lands, and the
 // rest of the world free land, to settle or colonise. The map, its terrain,
 // the tiles' names and who held them come from Natural Earth's data (see
-// tools/world_map.py); a tile with no town of note gets a made-up name.
+// game/tools/world_map.py); a tile with no town of note gets a made-up name.
 func WorldGame() GameSpec {
 	return GameSpec{
 		Map:           WorldMap,
@@ -43,7 +41,7 @@ func worldTileNames() []string {
 				for _, nb := range HexNeighbors(r, c, len(WorldMap), len(row)) {
 					coast = coast || WorldMap[nb[0]][nb[1]] == Sea
 				}
-				name = economy.PlaceName(rng, row[c], coast, used)
+				name = PlaceName(rng, row[c], coast, used)
 			}
 			out = append(out, name)
 			i++

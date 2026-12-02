@@ -1,7 +1,8 @@
 package experiments
 
 import (
-	. "github.com/rasmusbergpalm/mercury/economy"
+	. "github.com/rasmusbergpalm/mercury/engine"
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
 	"github.com/rasmusbergpalm/mercury/examples/starlanes"
 )
 
@@ -26,7 +27,7 @@ func runStarlanes(o *Out) {
 		panic(err)
 	}
 	defer func() {
-		if err := LoadData(ExampleData); err != nil {
+		if err := europe1820.Load(); err != nil {
 			panic(err)
 		}
 	}()
@@ -136,11 +137,19 @@ func runStarlanes(o *Out) {
 	}
 	hops := starlanes.Hops()
 	var systems []system
+	type laneOut struct {
+		A, B   int
+		Length float64
+	}
+	var lanes []laneOut
+	for _, l := range starlanes.Lanes {
+		lanes = append(lanes, laneOut{l.A, l.B, l.Length})
+	}
 	for i, p := range starlanes.Systems {
-		systems = append(systems, system{p.Name, p.Terrain, starlanes.Layout[i][0], starlanes.Layout[i][1], hops[i]})
+		systems = append(systems, system{p.Name, p.Kind, starlanes.Layout[i][0], starlanes.Layout[i][1], hops[i]})
 	}
 	o.Write("starlanes.json", map[string]any{
-		"peopleUnit": starlanes.PeopleUnit, "systems": systems, "lanes": starlanes.Lanes, "start": starlanes.StartYear + Settle,
+		"peopleUnit": starlanes.PeopleUnit, "systems": systems, "lanes": lanes, "start": starlanes.StartYear + Settle,
 		"riotFrom": riotFrom * 12 / year, "riotTo": riotTo * 12 / year, "riot": riot,
 		"control": control, "riots": riots,
 	})

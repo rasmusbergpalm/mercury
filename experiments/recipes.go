@@ -1,7 +1,9 @@
 package experiments
 
 import (
-	. "github.com/rasmusbergpalm/mercury/economy"
+	. "github.com/rasmusbergpalm/mercury/engine"
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
+	"github.com/rasmusbergpalm/mercury/examples/jsondata"
 )
 
 func init() {
@@ -41,15 +43,15 @@ func runRecipes(o *Out) {
 		return out
 	}
 	var firms []firm
-	addFirm := func(rc Recipe) {
+	addFirm := func(rc jsondata.Recipe) {
 		f := firm{Name: rc.Firm, Good: rc.Output, Methods: []method{{rc.Firm, rc.TFP, facs(rc.Factors)}}, Sites: map[string]float64{}}
-		for _, mr := range MethodRecipes {
+		for _, mr := range europe1820.Recipes.Methods {
 			if mr.Base == rc.Firm {
 				f.Methods = append(f.Methods, method{mr.Firm, mr.TFP, facs(mr.Factors)})
 			}
 		}
-		for _, tn := range Terrains {
-			for _, b := range tn.Raw {
+		for _, tn := range europe1820.Terrains {
+			for _, b := range tn.Sites {
 				if b.Firm == rc.Firm {
 					f.Sites[tn.Name] = b.Mult
 				}
@@ -57,10 +59,10 @@ func runRecipes(o *Out) {
 		}
 		firms = append(firms, f)
 	}
-	for _, rc := range RawRecipes {
+	for _, rc := range europe1820.Recipes.Raw {
 		addFirm(rc)
 	}
-	for _, rc := range ProcessingRecipes {
+	for _, rc := range europe1820.Recipes.Processing {
 		addFirm(rc)
 	}
 	o.Write("recipes.json", map[string]any{

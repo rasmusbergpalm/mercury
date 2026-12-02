@@ -1,6 +1,6 @@
 package experiments
 
-import . "github.com/rasmusbergpalm/mercury/economy"
+import . "github.com/rasmusbergpalm/mercury/engine"
 
 func init() {
 	register(Experiment{"brexit", "a hard Brexit: no trade between Britain and the Continent, and then no migration either", runBrexit})
@@ -9,7 +9,7 @@ func init() {
 // inBritain is the "Britain" of the Corn Laws and Brexit plates: the
 // map's two northern rows, hills and mountains with coal, iron and sheep,
 // and a few plains.
-func inBritain(r *Region) bool { return r.Row < 2 }
+func inBritain(r *Region) bool { return rowOf(r) < 2 }
 
 // runBrexit cuts Britain off from the Continent. From the settled map,
 // every route between the two is closed to every good, both ways (an

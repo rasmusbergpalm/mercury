@@ -12,14 +12,15 @@ import (
 // building level.
 func FirmBonuses(r *Region, f *Firm) []Modifier {
 	n := r.Nation
-	site := 1.0
-	if f.SiteMult > 0 {
-		site = f.SiteMult
+	site, onSite := r.site(f.Name)
+	mult := 1.0
+	if onSite {
+		mult = site.Mult
 	}
 	mi := f.Main()
-	out := []Modifier{{"Base", f.Methods[mi].BaseTFP / site, "the recipe's productivity", false}}
-	if f.SiteMult > 0 {
-		out = append(out, Modifier{cap1(f.Site), f.SiteMult, "how well the site suits it", false})
+	out := []Modifier{{"Base", f.Methods[mi].BaseTFP / mult, "the recipe's productivity", false}}
+	if onSite {
+		out = append(out, Modifier{cap1(site.Terrain), site.Mult, "how well the site suits it", false})
 	}
 	if n != nil {
 		for i, t := range Techs {

@@ -1,35 +1,40 @@
 package game
 
 import (
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
 	"math"
 	"sort"
 	"testing"
 
-	"github.com/rasmusbergpalm/mercury/economy"
+	"github.com/rasmusbergpalm/mercury/engine"
 )
 
 func relDiff(a, b float64) float64 {
 	return math.Abs(a-b) / math.Max(math.Max(math.Abs(a), math.Abs(b)), 1e-6)
 }
 
-// BuildWorld builds the economy's world on a hex map (economy.HexGraph).
-func BuildWorld(cost float64, rows, names []string) (*economy.World, error) {
-	g, err := economy.HexGraph(rows, names)
-	if err != nil {
-		return nil, err
-	}
-	return economy.BuildWorld(cost, g)
-}
-
-// newTestWorld is the economy's world (economy.BuildWorld) as a game without
-// nations.
+// newTestWorld is the economy's world (engine.NewWorld) on DefaultMap as
+// a game without nations.
 func newTestWorld(t *testing.T, cost float64) *World {
 	t.Helper()
-	e, err := BuildWorld(cost, DefaultMap, nil)
+	w, err := worldOn(cost, DefaultMap)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return wrap(e)
+	return w
+}
+
+// worldOn is the economy's world on a hex map as a game without nations.
+func worldOn(cost float64, rows []string) (*World, error) {
+	m, err := europe1820.NewHexMap(rows, nil)
+	if err != nil {
+		return nil, err
+	}
+	e, err := m.World(cost)
+	if err != nil {
+		return nil, err
+	}
+	return wrap(e, m), nil
 }
 
 func testPrices() []float64 {
@@ -55,28 +60,21 @@ func median(xs []float64) float64 {
 
 // the economy's names the tests use
 const (
-	UnsuppliedPriceCap = economy.UnsuppliedPriceCap
-	ParallelMin        = economy.ParallelMin
-	PopGrowthSlope     = economy.PopGrowthSlope
-	PopGrowthNeutral   = economy.PopGrowthNeutral
-	MigrationRate      = economy.MigrationRate
-	SizeBonusPop       = economy.SizeBonusPop
-	SizeBonusExp       = economy.SizeBonusExp
-	OwnerPeopleShare   = economy.OwnerPeopleShare
-	LaborFactor        = economy.LaborFactor
-	GoodFactor         = economy.GoodFactor
-	CompositeFactor    = economy.CompositeFactor
-	MinPrice           = economy.MinPrice
+	UnsuppliedPriceCap = engine.UnsuppliedPriceCap
+	ParallelMin        = engine.ParallelMin
+	PopGrowthSlope     = engine.PopGrowthSlope
+	PopGrowthNeutral   = engine.PopGrowthNeutral
+	MigrationRate      = engine.MigrationRate
+	SizeBonusPop       = engine.SizeBonusPop
+	SizeBonusExp       = engine.SizeBonusExp
+	OwnerPeopleShare   = engine.OwnerPeopleShare
+	LaborFactor        = engine.LaborFactor
+	GoodFactor         = engine.GoodFactor
+	CompositeFactor    = engine.CompositeFactor
+	MinPrice           = engine.MinPrice
 )
 
-var (
-	Needs             = economy.Needs
-	Composites        = economy.Composites
-	RawRecipes        = economy.RawRecipes
-	ProcessingRecipes = economy.ProcessingRecipes
-)
-
-func MovePeople(from, to *Region, n float64) { economy.MovePeople(from.Region, to.Region, n) }
+func MovePeople(from, to *Region, n float64) { engine.MovePeople(from.Region, to.Region, n) }
 func MigrationShare(from, to *Region, gap, hop float64) float64 {
-	return economy.MigrationShare(from.Region, to.Region, gap, hop)
+	return engine.MigrationShare(from.Region, to.Region, gap, hop)
 }

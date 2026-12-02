@@ -5,24 +5,24 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/rasmusbergpalm/mercury/economy"
+	"github.com/rasmusbergpalm/mercury/engine"
 )
 
 // Snapshot is everything about a game world that carries from one tick to the
-// next: the economy's state (economy.Snapshot), and the game's. Restoring it
+// next: the economy's state (engine.Snapshot), and the game's. Restoring it
 // rebuilds the scenario and overwrites this state, so a restored world
 // continues exactly as the original would have.
 type Snapshot struct {
-	Version    int               `json:"version"`
-	Spec       GameSpec          `json:"spec"`
-	Economy    *economy.Snapshot `json:"economy"`
-	Regions    []RegionSnap      `json:"regions"`
-	Nations    []NationSnap      `json:"nations"`
-	Ports      []int             `json:"ports"` // in the order they opened
-	Armies     []ArmySnap        `json:"armies"`
-	NextArmyID int               `json:"next_army_id"`
-	Events     []Event           `json:"events"`
-	History    History           `json:"history"`
+	Version    int              `json:"version"`
+	Spec       GameSpec         `json:"spec"`
+	Economy    *engine.Snapshot `json:"economy"`
+	Regions    []RegionSnap     `json:"regions"`
+	Nations    []NationSnap     `json:"nations"`
+	Ports      []int            `json:"ports"` // in the order they opened
+	Armies     []ArmySnap       `json:"armies"`
+	NextArmyID int              `json:"next_army_id"`
+	Events     []Event          `json:"events"`
+	History    History          `json:"history"`
 }
 
 // Tick is the day the snapshot was taken.
@@ -305,7 +305,7 @@ func Restore(s *Snapshot) (*World, error) {
 		for _, r := range n.Regions { // TFP exactly as saved
 			for j, f := range r.Firms {
 				for k, m := range f.Methods {
-					m.TFP = s.Economy.Regions[r.ID].Firms[j].TFP[k]
+					m.TFP = s.Economy.Regions[r.ID].Firms[j].Methods[k].TFP
 				}
 			}
 		}

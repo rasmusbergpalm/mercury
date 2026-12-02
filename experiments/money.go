@@ -1,6 +1,6 @@
 package experiments
 
-import . "github.com/rasmusbergpalm/mercury/economy"
+import . "github.com/rasmusbergpalm/mercury/engine"
 
 func init() {
 	register(Experiment{"money", "the quantity theory: double or halve the money, everywhere or in one tile", runMoney})

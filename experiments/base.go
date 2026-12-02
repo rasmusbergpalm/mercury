@@ -3,7 +3,7 @@ package experiments
 import (
 	"sort"
 
-	. "github.com/rasmusbergpalm/mercury/economy"
+	. "github.com/rasmusbergpalm/mercury/engine"
 )
 
 func init() {
@@ -116,7 +116,7 @@ func runBase(o *Out) {
 	}
 	var tiles []tileRow
 	for _, r := range w.Regions {
-		tr := tileRow{ID: r.ID, Row: r.Row, Col: r.Col, Name: r.Name, Terrain: r.Terrain, Coastal: r.Coastal,
+		tr := tileRow{ID: r.ID, Row: rowOf(r), Col: colOf(r), Name: r.Name, Terrain: terrainOf(r), Coastal: coastalOf(r),
 			People: r.Population(), Wage: r.Wage, Utility: r.Utility(), Growth: r.GrowthRate() * TicksPerYear,
 			Land: r.Markets[G("land")].Price, Housing: r.Markets[G("housing")].Price}
 		for _, f := range r.Firms {

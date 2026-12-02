@@ -1,6 +1,6 @@
 package experiments
 
-import . "github.com/rasmusbergpalm/mercury/economy"
+import . "github.com/rasmusbergpalm/mercury/engine"
 
 func init() {
 	register(Experiment{"boomtown", "a boomtown: one tile's trades half again as productive, and how its land is shared out", runBoomtown})

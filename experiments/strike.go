@@ -37,6 +37,7 @@ func runStrike(o *Out) {
 						s.Utility[i] = append(s.Utility[i], r.Utility())
 						s.Wage[i] = append(s.Wage[i], r.Wage)
 						p := 0.0
+						basics := basics()
 						for _, g := range basics {
 							p += r.Markets[g].Price / float64(len(basics))
 						}

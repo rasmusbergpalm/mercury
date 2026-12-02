@@ -1,6 +1,10 @@
 package game
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
+)
 
 // The world map builds: about two thousand land tiles, each named once,
 // every great power of 1820 on its lands, and the new terrains in use.
@@ -20,9 +24,9 @@ func TestWorldGame(t *testing.T) {
 		names[r.Name] = true
 		terrains[r.Terrain]++
 	}
-	for _, t0 := range Terrains {
-		if terrains[t0.Name] == 0 {
-			t.Errorf("no %s on the world map", t0.Name)
+	for _, name := range europe1820.Letters { // every terrain with a letter
+		if terrains[name] == 0 {
+			t.Errorf("no %s on the world map", name)
 		}
 	}
 	for _, n := range w.Nations {

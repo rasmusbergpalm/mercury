@@ -1,7 +1,7 @@
 package experiments
 
 import (
-	. "github.com/rasmusbergpalm/mercury/economy"
+	. "github.com/rasmusbergpalm/mercury/engine"
 )
 
 func init() {

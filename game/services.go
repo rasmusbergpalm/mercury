@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/rasmusbergpalm/mercury/economy"
+	"github.com/rasmusbergpalm/mercury/engine"
 )
 
 // Public services are run by the state in every tile: universities,
@@ -98,7 +98,7 @@ func ServiceNames() []string {
 
 // PublicService is one of a tile's public services: its building levels (built
 // with construction, like a firm's), how many of them its nation funds, and
-// the outside employer (economy.Buyer) through which it hires its staff in
+// the outside employer (engine.Buyer) through which it hires its staff in
 // the tile's labour market.
 type PublicService struct {
 	Kind              Public
@@ -106,7 +106,7 @@ type PublicService struct {
 	Funded            int
 	Expansion         *Expansion // a level being built, or nil
 	LastOutput        float64    // universities: research, the last day
-	employer          *economy.Buyer
+	employer          *engine.Buyer
 }
 
 // Staff is the workers the service employs today.
@@ -114,7 +114,7 @@ func (s *PublicService) Staff() float64 { return s.employer.Hired }
 
 // newService makes a tile's service of a kind, hiring in r's labour market.
 func newService(r *Region, k Public) *PublicService {
-	s := &PublicService{Kind: k, Levels: services[k].Start, Funded: services[k].Start, MaxLevels: serviceMaxLevels, employer: economy.NewBuyer()}
+	s := &PublicService{Kind: k, Levels: services[k].Start, Funded: services[k].Start, MaxLevels: serviceMaxLevels, employer: engine.NewBuyer()}
 	r.Buyers = append(r.Buyers, s.employer)
 	return s
 }

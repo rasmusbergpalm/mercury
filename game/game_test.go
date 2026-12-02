@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
 	"math"
 	"testing"
 )
@@ -274,7 +275,7 @@ func TestRefrigerationCutsTransitLoss(t *testing.T) {
 // ---- M5: firm investment, migration, annexation ----------------------------
 
 func TestLevelsAreConstantReturns(t *testing.T) {
-	rc := ProcessingRecipes[0]
+	rc := europe1820.Recipes.Processing[0]
 	one := NewFirm(rc.Firm, G(rc.Output), rc.TFP, rc.Factors, 1e9)
 	two := NewFirm(rc.Firm, G(rc.Output), rc.TFP, rc.Factors, 1e9)
 	two.Levels = 2

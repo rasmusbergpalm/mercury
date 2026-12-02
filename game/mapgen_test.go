@@ -80,14 +80,14 @@ func TestGeneratedMaps(t *testing.T) {
 // Sea cells hold no tile; the land next to them (or to the map's edge) is
 // coast, and only land tiles are linked.
 func TestSeaTiles(t *testing.T) {
-	w, err := BuildWorld(1, []string{
+	w, err := worldOn(1, []string{
 		"PPPPPP",
 		"PPPPPP",
 		"PPPPPP",
 		"PPPPPP",
 		"PPPP~P",
 		"PPPPPP",
-	}, nil)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestSeaTiles(t *testing.T) {
 	if w.RegionAt(2, 2).Coastal || !w.RegionAt(3, 3).Coastal || !w.RegionAt(0, 2).Coastal {
 		t.Error("coast: inland (2,2), by the sea (3,3) and on the edge (0,2) are wrong")
 	}
-	if _, err := BuildWorld(1, []string{"~~", "~~"}, nil); err == nil {
+	if _, err := worldOn(1, []string{"~~", "~~"}); err == nil {
 		t.Error("a map of sea alone was accepted")
 	}
 }

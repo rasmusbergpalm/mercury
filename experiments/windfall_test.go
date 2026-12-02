@@ -3,7 +3,7 @@ package experiments
 import (
 	"testing"
 
-	. "github.com/rasmusbergpalm/mercury/economy"
+	. "github.com/rasmusbergpalm/mercury/engine"
 )
 
 // A windfall makes a tile's firms more productive, but never its land: the

@@ -1,11 +1,14 @@
 package game
 
-import "testing"
+import (
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
+	"testing"
+)
 
 // The recipes that start switched off are exactly those a tech switches on.
 func TestTechsSwitchOnWhatStartsOff(t *testing.T) {
 	off := map[string]bool{}
-	for _, rs := range [][]Recipe{RawRecipes, ProcessingRecipes} {
+	for _, rs := range [][]Recipe{europe1820.Recipes.Raw, europe1820.Recipes.Processing} {
 		for _, r := range rs {
 			if r.StartsOff {
 				off[r.Firm] = true

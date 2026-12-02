@@ -2,9 +2,8 @@ package game
 
 import (
 	"fmt"
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
 	"strings"
-
-	"github.com/rasmusbergpalm/mercury/economy"
 )
 
 // NationSpec describes a nation in a game scenario.
@@ -49,7 +48,7 @@ var DefaultGame = GameSpec{
 	},
 	TransportCost: 1,
 	TaxRate:       0.1,
-	Names:         NameTiles(DefaultMap, 1820),
+	Names:         europe1820.Names,
 }
 
 // BuildGame builds a game world: regions owned by nations that tax their pops,
@@ -71,15 +70,15 @@ func BuildGameProgress(spec GameSpec, progress func(done, total int)) (*World, e
 // baseGameWorld builds a game's map, the economy's full world with the
 // public services on every tile, before any nation or settling.
 func baseGameWorld(spec GameSpec) (*World, error) {
-	g, err := economy.HexGraph(spec.Map, spec.Names)
+	m, err := europe1820.NewHexMap(spec.Map, spec.Names)
 	if err != nil {
 		return nil, err
 	}
-	e, err := economy.BuildWorld(spec.TransportCost, g)
+	e, err := m.World(spec.TransportCost)
 	if err != nil {
 		return nil, err
 	}
-	w := wrap(e)
+	w := wrap(e, m)
 	for _, r := range w.Regions {
 		r.Educated = StartEducated
 		for k := Public(0); k < NumServices; k++ {
@@ -154,9 +153,9 @@ func buildGame(spec GameSpec, settle bool, progress func(done, total int)) (*Wor
 	return w, nil
 }
 
-// A tech's description lists the production methods it brings, from the
-// method table, so that the two can't disagree.
-func init() {
+// describeTechMethods adds to each tech's description the production
+// methods it brings, from the method table, so that the two can't disagree.
+func describeTechMethods() {
 	method := map[string]bool{}
 	for _, m := range MethodRecipes {
 		method[m.Firm] = true

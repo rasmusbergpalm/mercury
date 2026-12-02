@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
 	"math"
 	"testing"
 )
@@ -10,7 +11,7 @@ func TestTechTreeIsWellFormed(t *testing.T) {
 	branches := map[string]int{}
 	seen := map[string]bool{}
 	firms := map[string]bool{}
-	for _, rc := range append(append([]Recipe(nil), RawRecipes...), ProcessingRecipes...) {
+	for _, rc := range append(append([]Recipe(nil), europe1820.Recipes.Raw...), europe1820.Recipes.Processing...) {
 		firms[rc.Firm] = true
 	}
 	for k := Public(0); k < NumServices; k++ {

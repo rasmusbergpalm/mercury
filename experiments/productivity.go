@@ -1,6 +1,6 @@
 package experiments
 
-import . "github.com/rasmusbergpalm/mercury/economy"
+import . "github.com/rasmusbergpalm/mercury/engine"
 
 func init() {
 	register(Experiment{"productivity", "every firm twice as productive, overnight", runProductivity})

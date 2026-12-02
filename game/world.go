@@ -1,18 +1,23 @@
 package game
 
 import (
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
 	"math"
 
-	"github.com/rasmusbergpalm/mercury/economy"
+	"github.com/rasmusbergpalm/mercury/engine"
 )
 
-// World is a game: the economy (economy.World) of a map whose tiles nations
+// World is a game: the economy (engine.World) of a map whose tiles nations
 // own, tax, defend and fight over.
 type World struct {
-	*economy.World
+	*engine.World
 	Regions []*Region // the economy's tiles, with what the game knows of them
-	Nations []*Nation
-	burning bool // in the burn-in before a game starts (settle.go)
+	// The hex grid the tiles sit on (europe1820.HexMap): its size, and each
+	// cell's tile (row*Cols+column), or -1 for sea.
+	Rows, Cols int
+	grid       []int
+	Nations    []*Nation
+	burning    bool // in the burn-in before a game starts (settle.go)
 	// ideaHops caches, per tile a technique starts in, how many tiles away
 	// each tile is (see Nation.reached)
 	ideaHops map[int][]int
@@ -35,15 +40,19 @@ type World struct {
 // Region is a tile of the game: the economy's tile, and who owns it, its
 // roads and port, its loyalties and the war on it.
 type Region struct {
-	*economy.Region
-	w       *World
-	Nation  *Nation  // owner, or nil
-	Infra   int      // index into InfraLevels
-	Port    bool     // has a port: trades by sea with every other port
-	Project *Project // infrastructure under construction, or nil
-	Neglect float64  // accumulated unmet upkeep
-	Siege   *Siege   // a foreign army working to take the tile, or nil
-	Collect float64  // share of its taxes the administration collects
+	*engine.Region
+	Row, Col int               // its cell on the hex grid
+	Terrain  string            // its land's terrain (a coastal tile also has the coast)
+	Coastal  bool              // by the sea or the map's edge: fishing, shipping, ports
+	sites    []europe1820.Site // its land-bound producers' sites
+	w        *World
+	Nation   *Nation  // owner, or nil
+	Infra    int      // index into InfraLevels
+	Port     bool     // has a port: trades by sea with every other port
+	Project  *Project // infrastructure under construction, or nil
+	Neglect  float64  // accumulated unmet upkeep
+	Siege    *Siege   // a foreign army working to take the tile, or nil
+	Collect  float64  // share of its taxes the administration collects
 	// Loyalties is how the tile's people's allegiance is split: one share
 	// per nation, and a last one for nobody; they add up to 1 (nil outside
 	// games with nations). See Allegiance.
@@ -54,21 +63,47 @@ type Region struct {
 	// Services are its public services, by kind (none on a bare map)
 	Services [NumServices]*PublicService
 
-	claims    []claim        // what the nation buys here this tick
-	buyer     *economy.Buyer // the nation, buying in the tile's markets
-	exportsTo []float64      // value shipped to each other nation today (see trackTrade)
+	claims    []claim       // what the nation buys here this tick
+	buyer     *engine.Buyer // the nation, buying in the tile's markets
+	exportsTo []float64     // value shipped to each other nation today (see trackTrade)
 }
 
 // wrap makes a game of an economy: a game tile for each of its tiles, with
 // a buyer in its markets for whoever owns it.
-func wrap(e *economy.World) *World {
-	w := &World{World: e}
-	for _, r := range e.Regions {
-		g := &Region{Region: r, w: w, Collect: 1, Healthy: 1, buyer: economy.NewBuyer()}
+func wrap(e *engine.World, m *europe1820.HexMap) *World {
+	w := &World{World: e, Rows: m.Rows, Cols: m.Cols, grid: make([]int, m.Rows*m.Cols)}
+	for i := range w.grid {
+		w.grid[i] = m.At(i/m.Cols, i%m.Cols)
+	}
+	for i, r := range e.Regions {
+		g := &Region{Region: r, Row: m.Cells[i][0], Col: m.Cells[i][1], Terrain: m.Terrain[i], Coastal: m.Coastal[i], sites: m.Sites[i],
+			w: w, Collect: 1, Healthy: 1, buyer: engine.NewBuyer()}
 		r.Buyers = append(r.Buyers, g.buyer)
 		w.Regions = append(w.Regions, g)
 	}
 	return w
+}
+
+// site is the site of the tile's land-bound producer firm, if it is one.
+func (r *Region) site(firm string) (europe1820.Site, bool) {
+	for _, s := range r.sites {
+		if s.Firm == firm {
+			return s, true
+		}
+	}
+	return europe1820.Site{}, false
+}
+
+// RegionAt is the tile at a cell of the grid, or nil for sea (or off the
+// grid).
+func (w *World) RegionAt(row, col int) *Region {
+	if row < 0 || row >= w.Rows || col < 0 || col >= w.Cols {
+		return nil
+	}
+	if id := w.grid[row*w.Cols+col]; id >= 0 {
+		return w.Regions[id]
+	}
+	return nil
 }
 
 // setNation hands the tile to a nation (nil: free land), which taxes its
@@ -88,11 +123,32 @@ func (r *Region) setTax() {
 	}
 }
 
-// setInfra sets the tile's infrastructure level, and what it does to moving
-// over land.
+// setInfra sets the tile's infrastructure level, which sets what moving
+// over land through it costs (MoveCost).
 func (r *Region) setInfra(level int) {
 	r.Infra = level
-	r.LandTransportMult = InfraLevels[level].MoveMult
+}
+
+// MoveCost is what carrying goods through the tile costs: over land, its
+// infrastructure's MoveMult (1 with none); a coastal tile can also be
+// passed by sea, at the map's SeaMove times its nation's coastMult; the
+// cheaper way counts.
+func (r *Region) MoveCost() float64 {
+	land := InfraLevels[r.Infra].MoveMult
+	if !r.Coastal {
+		return land
+	}
+	sea := europe1820.SeaMove
+	if r.Nation != nil {
+		sea *= r.Nation.coastMult()
+	}
+	return math.Min(sea, land)
+}
+
+// hop is what a hop along a lane costs: the average of its two tiles'
+// MoveCost (every lane of a hex map joins neighbouring cells).
+func (w *World) hop(l engine.Link) float64 {
+	return (w.Regions[l.A].MoveCost() + w.Regions[l.B].MoveCost()) / 2
 }
 
 // Step plays a day: the economy's, with the nations' part in it. The
@@ -148,17 +204,17 @@ func (w *World) duty(t *Trader) (float64, bool) {
 // owners ask, its people's growth, its firms' productivity, and the cost
 // and losses of shipping.
 func (w *World) setPolicies() {
-	type policy struct{ payback, growth, coast, spoilage float64 }
+	type policy struct{ payback, growth, spoilage float64 }
 	of := make([]policy, len(w.Nations))
 	for i, n := range w.Nations {
-		of[i] = policy{n.paybackMult(), n.popGrowthBonus(), n.coastMult(), n.spoilageMult()}
+		of[i] = policy{n.paybackMult(), n.popGrowthBonus(), n.spoilageMult()}
 	}
 	for _, r := range w.Regions {
-		p := policy{1, 0, 1, 1}
+		p := policy{1, 0, 1}
 		if r.Nation != nil {
 			p = of[r.Nation.ID]
 		}
-		r.PaybackMult, r.SeaTransportMult, r.SpoilageMult = p.payback, p.coast, p.spoilage
+		r.PaybackMult, r.SpoilageMult = p.payback, p.spoilage
 		r.GrowthBonus = r.growthBonus(p.growth)
 		r.applyAllegiance()
 		r.setTax()
@@ -268,6 +324,9 @@ func (r *Region) sumExports(nations int) {
 func (w *World) refreshAllHops() {
 	w.paths = nil
 	w.setPolicies()
+	for i, l := range w.Links {
+		w.Links[i].Hop = w.hop(l)
+	}
 	w.World.RefreshHops()
 	for _, t := range w.Traders {
 		if t.FixedDistance {
@@ -280,6 +339,11 @@ func (w *World) refreshAllHops() {
 func (w *World) refreshHops(r *Region) {
 	w.paths = nil
 	w.setPolicies()
+	for i, l := range w.Links {
+		if l.A == r.ID || l.B == r.ID {
+			w.Links[i].Hop = w.hop(l)
+		}
+	}
 	w.World.RefreshHopsAt(r.Region)
 }
 
@@ -454,7 +518,7 @@ func (w *World) RemovePort(region int) error {
 	r.Port = false
 	gone := func(t *Trader) bool { return t.FixedDistance && (t.Origin == r.Region || t.Dest == r.Region) }
 	// every port had routes to and from this one
-	w.World.RemoveTraders(gone, func(x *economy.Region) bool { return w.Regions[x.ID].Port || x == r.Region })
+	w.World.RemoveTraders(gone, func(x *engine.Region) bool { return w.Regions[x.ID].Port || x == r.Region })
 	for i, id := range w.Ports {
 		if id == r.ID {
 			w.Ports = append(w.Ports[:i:i], w.Ports[i+1:]...)
@@ -488,15 +552,16 @@ func HexDistance(r1, c1, r2, c2 int) int {
 	return max(abs(x1-x2), abs(y1-y2), abs(z1-z2))
 }
 
-func (w *World) seaHop(a, b *economy.Region) float64 {
-	mult := func(x *economy.Region) float64 {
+func (w *World) seaHop(a, b *engine.Region) float64 {
+	mult := func(x *engine.Region) float64 {
 		r := w.Regions[x.ID]
 		if r.Nation == nil {
 			return 1
 		}
 		return r.Nation.coastMult()
 	}
-	d := float64(HexDistance(a.Row, a.Col, b.Row, b.Col))
+	ra, rb := w.Regions[a.ID], w.Regions[b.ID]
+	d := float64(HexDistance(ra.Row, ra.Col, rb.Row, rb.Col))
 	return portHandling + seaPerHex*d*(mult(a)+mult(b))/2
 }
 

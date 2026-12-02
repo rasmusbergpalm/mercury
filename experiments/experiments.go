@@ -1,11 +1,11 @@
 // Package experiments runs the economy's experiments: the runs behind the
-// economy page (web/static/economy.html), each a textbook result tested on
+// economy page (experiments/page), each a textbook result tested on
 // the economy alone, with no nations (no state, armies, roads or new
 // technology) and no population growth (a growing population moves
 // everything, and the experiments compare like with like).
 //
 // Each experiment writes its results to data/<name>.json (and the
-// transport sweep to data/sweep/), which tools/explainer/build.sh turns
+// transport sweep to data/sweep/), which experiments/page/build.sh turns
 // into the page. Each has its own go generate target, so one can be rerun
 // without the rest:
 //
@@ -21,7 +21,7 @@
 // Most runs first settle the map for Settle years (owners build up their
 // firms and people sort themselves between tiles), then run their
 // experiment for Years more. The settled map is computed once per
-// experiment and every run restores its own copy (economy.Snapshot).
+// experiment and every run restores its own copy (engine.Snapshot).
 package experiments
 
 import (
@@ -33,7 +33,8 @@ import (
 	"sort"
 	"sync"
 
-	. "github.com/rasmusbergpalm/mercury/economy"
+	. "github.com/rasmusbergpalm/mercury/engine"
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
 )
 
 // The runs settle for Settle years before each experiment, which then
@@ -97,7 +98,7 @@ type Out struct {
 
 // Recorder records a run's economy, if the experiment was asked to:
 // call it every day, and it writes a snapshot of the whole economy
-// (economy.Snapshot) every o.Every days, one JSON line each, to
+// (engine.Snapshot) every o.Every days, one JSON line each, to
 // records/<experiment>-<run>.jsonl.gz. Every number about every tile,
 // firm, market and route is in each line, to read out afterwards whatever
 // the experiment didn't. A line is about 1 MB on the classic map (a
@@ -148,20 +149,35 @@ func (o *Out) Write(name string, v any) {
 	fmt.Println("wrote", filepath.Join(o.Dir, name))
 }
 
-// The map: the classic map, with its 1820 names.
-var (
-	theMap   = DefaultMap
-	theNames = NameTiles(DefaultMap, 1820)
-)
+// The experiments run on Europe around 1820 (examples/europe1820), on its
+// example map with its names.
+var theMap = func() *europe1820.HexMap {
+	m, err := europe1820.NewHexMap(europe1820.Map, europe1820.Names)
+	if err != nil {
+		panic(err)
+	}
+	return m
+}()
+
+// rowOf and colOf are a tile's cell on the map, terrainOf its land's
+// terrain, and coastalOf whether it is by the sea (or the map's edge).
+func rowOf(r *Region) int        { return theMap.Cells[r.ID][0] }
+func colOf(r *Region) int        { return theMap.Cells[r.ID][1] }
+func terrainOf(r *Region) string { return theMap.Terrain[r.ID] }
+func coastalOf(r *Region) bool   { return theMap.Coastal[r.ID] }
+
+// The experiments load Europe around 1820 (starlanes loads its own economy
+// and loads this one back after).
+func init() {
+	if err := europe1820.Load(); err != nil {
+		panic(err)
+	}
+}
 
 // worldAt is the full world on the map at a transport cost, with owners
 // investing and people free to move, and no population growth.
 func worldAt(cost float64) *World {
-	g, err := HexGraph(theMap, theNames)
-	if err != nil {
-		panic(err)
-	}
-	w, err := BuildWorld(cost, g)
+	w, err := theMap.World(cost)
 	if err != nil {
 		panic(err)
 	}
@@ -247,7 +263,7 @@ func parallel(jobs ...func()) {
 }
 
 // basics are the goods that meet basic needs: what living costs.
-var basics = func() []GoodID {
+func basics() []GoodID {
 	var out []GoodID
 	for _, nd := range Needs {
 		if nd.Tier == Basic {
@@ -255,7 +271,7 @@ var basics = func() []GoodID {
 		}
 	}
 	return out
-}()
+}
 
 // hopsFrom is every tile's distance in hops from tile.
 func hopsFrom(w *World, tile int) []int {

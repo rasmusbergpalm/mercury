@@ -192,14 +192,14 @@ func TestBuildingRoadsLowersHopCosts(t *testing.T) {
 			continue
 		}
 		other := w.Regions[l.A+l.B-id]
-		want := (InfraLevels[1].MoveMult*r.BaseMove + other.MoveCost()) / 2
+		want := (InfraLevels[1].MoveMult + other.MoveCost()) / 2
 		if math.Abs(l.Hop-want) > 1e-12 {
 			t.Errorf("link %d-%d hop %v, want %v", l.A, l.B, l.Hop, want)
 		}
 	}
 	for _, tr := range w.Traders {
 		if tr.Origin == r.Region || tr.Dest == r.Region {
-			want := tr.TransportCost * (tr.Origin.MoveCost() + tr.Dest.MoveCost()) / 2 * Goods[tr.Good].Bulk
+			want := tr.TransportCost * (w.Regions[tr.Origin.ID].MoveCost() + w.Regions[tr.Dest.ID].MoveCost()) / 2 * Goods[tr.Good].Bulk
 			if math.Abs(tr.Tau-want) > 1e-12 {
 				t.Errorf("trader %s tau %v, want %v", tr.Name(), tr.Tau, want)
 			}

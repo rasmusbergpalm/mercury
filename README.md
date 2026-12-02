@@ -28,7 +28,7 @@ From those few rules many of the textbook economics results can be reproduced:
 ## Quick start
 
 ```bash
-go get github.com/rasmusbergpalm/mercury/economy
+go get github.com/rasmusbergpalm/mercury
 ```
 
 ```go
@@ -37,24 +37,29 @@ package main
 import (
 	"fmt"
 
-	"github.com/rasmusbergpalm/mercury/economy"
+	"github.com/rasmusbergpalm/mercury/engine"
+	"github.com/rasmusbergpalm/mercury/examples/europe1820"
 )
 
 func main() {
-	// the example economy on its 6×6 example hex map, transport at its normal cost
-	g, err := economy.HexGraph(economy.DefaultMap, nil)
+	// the economy: Europe around 1820
+	if err := europe1820.Load(); err != nil {
+		panic(err)
+	}
+	// on its 6×6 example hex map, transport at its normal cost
+	m, err := europe1820.NewHexMap(europe1820.Map, europe1820.Names)
 	if err != nil {
 		panic(err)
 	}
-	w, err := economy.BuildWorld(1, g)
+	w, err := m.World(1)
 	if err != nil {
 		panic(err)
 	}
 	w.Investment, w.Migration = true, true // owners invest, people move
-	for tick := 0; tick < 2*365; tick++ { // two years: the example economy's tick is a day
+	for tick := 0; tick < 2*365; tick++ { // two years: europe1820's tick is a day
 		w.Step()
 	}
-	bread := economy.G("bread")
+	bread := engine.G("bread")
 	for _, r := range w.Regions {
 		fmt.Printf("%s: bread £%.2f, wage £%.2f, %.0f people\n",
 			r.Name, r.Markets[bread].Price, r.Wage, r.Population())
@@ -118,26 +123,49 @@ Each tick, on every tile:
 
 ### The economy is data; 1820 is an example
 
-The engine doesn't fix what is made or where. The goods, needs, recipes and
-terrains are JSON files in [`economy/data/`](economy/data), and a map is a
-graph of places joined by lanes. What comes with Mercury is an example
-economy, Europe around 1820, and an example hex map (`DefaultMap`, 36
-tiles, rows of terrain letters that `HexGraph` turns into a graph).
-Each data file starts with a note on what its fields mean. Edit them, or
-give `economy.LoadData` another set, to model another economy.
+The engine doesn't fix what is made or where, and holds no economy of its
+own. Whoever runs it gives it one, `engine.SetEconomy(engine.Economy{...})`:
+the goods (with their bulk, spoilage and wear), the composites firms may
+use (substitutable inputs: fuel = wood or coal), and the needs every pop
+has (in tiers, each with its goods, elasticity, weight and requirement).
+
+The world is regions, each with its firms, joined by links, and whoever
+runs the economy builds it too:
+
+- `engine.NewFirm` makes a firm from its name, output, productivity and
+  factors, and `engine.NewMethod` the later ways it may make its good;
+- `engine.NewRegion` makes a region from its name, its firms and its
+  people (workers and a few owners);
+- `engine.NewWorld` joins the regions by links, each with its length: the
+  transport a unit of bulk takes along it. A link's cost of a hop is a
+  lever (`Link.Hop`: a canal, faster ships).
+
+Regions and links can be anything: the cells of a hex grid, market towns
+and the tracks between them, ports and their sea routes, star systems.
+A snapshot
+(`World.Snapshot`) holds the whole economy, its firms and routes among it,
+and `engine.Restore` makes the world from it.
+
+The example economies describe themselves in data files, read by
+[`examples/jsondata`](examples/jsondata), each starting with a note on what
+its fields mean:
 
 | File | What it holds |
 |---|---|
 | `goods.json` | Goods with their bulk and spoilage, and substitutable inputs (fuel = wood or coal) |
 | `needs.json` | Need groups, their tiers, goods, elasticities, weights and requirements |
-| `recipes.json` | Every firm's recipe, and later production methods, which start switched off until invented |
-| `terrains.json` | Tile types, their movement cost, and the land-bound producers each suits |
+| `recipes.json` | A recipe book: every firm's recipe, and the later methods, which start switched off until invented; `jsondata` makes firms from it |
 
-`BuildWorld` builds a world from the data and a map: every good and firm,
-with the later production methods switched off, and workers and owners in
-every tile. A map's places can be anything joined by lanes, each of its
-own length: the cells of a hex grid, market towns and the tracks between
-them, ports and their sea routes, star systems.
+[`examples/europe1820`](examples/europe1820) is Europe around 1820: its
+data files in [`examples/europe1820/data/`](examples/europe1820/data), and
+its maps. A
+map is a hex grid of terrain `Letters`, which `NewHexMap` turns into
+regions and links. A tile has the land-bound producers its terrain suits
+(`terrains.json`: plains suit farms, mountains mines) and every
+processing firm. A tile on the sea also has the coast's fishery, and
+ships make the links past it cheaper. There is an example map
+(`europe1820.Map`, 36 tiles) and its tiles' names. `europe1820.Load()`
+makes it the economy in use.
 
 ### Another economy: star lanes
 
@@ -173,12 +201,13 @@ The economy knows nothing of states, and never calls out. Anything outside
 it, such as a model of policy or the game below, acts on it in three
 ways. It sets plain levers, it reads the accounts where what the economy
 collects piles up, and, if it needs to act during a tick, it runs the
-tick's steps itself. [`economy/levers.go`](economy/levers.go) lists them
+tick's steps itself. [`engine/levers.go`](engine/levers.go) lists them
 all:
 
 | Where | Levers | Accounts |
 |---|---|---|
-| a tile (`Region`) | `IncomeTax`, `PaybackMult` (cost of capital), `GrowthBonus`, `LandTransportMult` and `SeaTransportMult` (the cost of transport), `SpoilageMult`, `SpendShare` (how fast people spend their cash) | `Withheld` (taxes), `Duties` |
+| a tile (`Region`) | `IncomeTax`, `PaybackMult` (cost of capital), `GrowthBonus`, `SpoilageMult`, `SpendShare` (how fast people spend their cash) | `Withheld` (taxes), `Duties` |
+| a link (`Link`) | `Hop`: the transport a hop along it takes (then `RefreshHops`) | |
 | a tile's markets | `Buyers`: outside buyers and employers, with their own bids for goods and workers | each buyer's `Account`, `Got` and `Hired` |
 | a route (`Trader`) | `Tariff`, `Closed` (an embargo) | |
 | a firm | `Mult` (productivity), `Enabled` and each method's `Enabled` (which recipes it may use) and `TFP`, an `Expansion` paid from outside, `Monopoly` | |
@@ -187,10 +216,10 @@ A tick's steps are `BeginTick`, `PlanTrade`, `Markets`, `Ship`, `Produce`
 and `EndTick`; `Step` runs them in turn.
 
 A customs border down the middle of the map takes a few lines (from
-`Example_tariff` in [`economy/example_test.go`](economy/example_test.go)):
+`Example_tariff` in [`engine/example_test.go`](engine/example_test.go)):
 
 ```go
-west := func(r *economy.Region) bool { return r.Col < 3 }
+west := func(r *engine.Region) bool { return r.Col < 3 }
 for _, t := range w.Traders {
 	if west(t.Origin) != west(t.Dest) {
 		t.Tariff = 0.3 // a 30% duty on everything that crosses
@@ -213,20 +242,20 @@ raise armies, go to war and form alliances. People or the computer play
 them.
 
 ```bash
-go run ./cmd/server    # then open http://localhost:8080
+go run ./game/cmd/server    # then open http://localhost:8080
 ```
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| `economy/` | The economy engine, and its data in `economy/data/` |
+| `engine/` | The economy engine |
+| `examples/` | Economies on the engine: Europe around 1820 on hex maps (`europe1820`), star lanes (`starlanes`) |
 | `game/` | The game: nations, technology, services, armies, diplomacy, the computer player |
-| `internal/server/`, `cmd/server/` | The game's HTTP server |
-| `web/` | The web client and the economy page |
-| `experiments/` | The economy page's experiments, each a `go generate` target, and their results |
-| `examples/` | Other economies on the engine: star lanes |
-| `tools/` | Plotting and data tools, and the economy page's build (`tools/explainer/build.sh`) |
+| `game/server/`, `game/cmd/server/` | The game's HTTP server |
+| `game/web/` | The game's web client |
+| `game/tools/` | The game's plotting and data tools |
+| `experiments/` | The economy page's experiments, each a `go generate` target, their results, and the page and its build (`experiments/page/`) |
 
 ## Testing and experiments
 
@@ -243,7 +272,7 @@ CENTURY_OUT=/tmp/run CENTURY_SEEDS=1,2 go test ./game -run TestCentury -timeout 
 ```
 
 ```bash
-python3 tools/century_plot.py /tmp/run    # ...plotted against history
+python3 game/tools/century_plot.py /tmp/run    # ...plotted against history
 ```
 
 ```bash
@@ -251,7 +280,7 @@ go generate -run corridor ./experiments    # reruns one of the economy page's ex
 ```
 
 ```bash
-sh tools/explainer/build.sh    # rebuilds the economy page from the experiments' results
+sh experiments/page/build.sh    # builds the economy page from the experiments' results, into _site/index.html
 ```
 
 Each experiment on the economy page is a file in

@@ -3,7 +3,7 @@ package game
 import (
 	"time"
 
-	"github.com/rasmusbergpalm/mercury/economy"
+	"github.com/rasmusbergpalm/mercury/engine"
 )
 
 // The game's calendar: the economy counts ticks, and in the game a tick is
@@ -16,8 +16,8 @@ const (
 
 // Population growth's limits a year (the economy's are a tick's).
 const (
-	PopGrowthMin = economy.PopGrowthMin * TicksPerYear
-	PopGrowthMax = economy.PopGrowthMax * TicksPerYear
+	PopGrowthMin = engine.PopGrowthMin * TicksPerYear
+	PopGrowthMax = engine.PopGrowthMax * TicksPerYear
 )
 
 // Date is the calendar date of a tick.

@@ -1,0 +1,14 @@
+{
+  "about": "Terrains, which europe1820's hex maps read (the engine doesn't): a tile has the sites of its terrain, and a tile on the sea those of the coast besides. sites: the land-bound producers a terrain suits, in the order of recipes.json, with how well (a multiplier on their tfp).",
+  "terrains": [
+    {"name": "plains", "sites": [["Farm", 1.5], ["Potato farm", 1.2], ["Ranch", 1.3], ["Iron mine", 0.25], ["Sheep farm", 1], ["Clay pit", 1], ["Oil well", 0.7]]},
+    {"name": "forest", "sites": [["Potato farm", 0.8], ["Ranch", 0.7], ["Forestry", 1.8], ["Iron mine", 0.3]]},
+    {"name": "hills", "sites": [["Potato farm", 1], ["Coal mine", 1], ["Iron mine", 0.5], ["Sheep farm", 1.5], ["Vineyard", 1.5], ["Clay pit", 1.3]]},
+    {"name": "mountains", "sites": [["Coal mine", 1.5], ["Iron mine", 1.5], ["Sheep farm", 0.8]]},
+    {"name": "tropical", "sites": [["Farm", 0.6], ["Iron mine", 0.25], ["Cotton plantation", 1.5], ["Tea plantation", 1.5], ["Sugar plantation", 1.5], ["Silk farm", 1.2], ["Oil well", 1.5]]},
+    {"name": "steppe", "sites": [["Farm", 1], ["Potato farm", 0.5], ["Ranch", 1.6], ["Iron mine", 0.25], ["Sheep farm", 1.4], ["Clay pit", 0.8], ["Oil well", 0.7]]},
+    {"name": "desert", "sites": [["Farm", 0.2], ["Ranch", 0.3], ["Iron mine", 0.25], ["Sheep farm", 0.4], ["Clay pit", 0.6], ["Oil well", 1.5]]},
+    {"name": "tundra", "sites": [["Ranch", 0.2], ["Forestry", 0.3], ["Coal mine", 0.6], ["Iron mine", 0.4], ["Oil well", 0.5]]},
+    {"name": "coast", "sites": [["Fishery", 1.5]]}
+  ]
+}

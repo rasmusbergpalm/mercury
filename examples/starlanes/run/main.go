@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/rasmusbergpalm/mercury/economy"
+	"github.com/rasmusbergpalm/mercury/engine"
 	"github.com/rasmusbergpalm/mercury/examples/starlanes"
 )
 
@@ -57,8 +57,8 @@ func run(years, riot int) (before, during []system, err error) {
 }
 
 // observe runs the world for years and averages the last of them.
-func observe(w *economy.World, years int) []system {
-	aether, freight := economy.G("aether"), economy.Transport
+func observe(w *engine.World, years int) []system {
+	aether, freight := engine.G("aether"), engine.Transport
 	hops := starlanes.Hops()
 	out := make([]system, len(w.Regions))
 	days := starlanes.TicksPerYear

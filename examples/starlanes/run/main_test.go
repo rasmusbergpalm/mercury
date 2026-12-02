@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/rasmusbergpalm/mercury/economy"
+	"github.com/rasmusbergpalm/mercury/engine"
 	"github.com/rasmusbergpalm/mercury/examples/starlanes"
 )
 
@@ -50,7 +50,7 @@ func TestNoAetherNoTrade(t *testing.T) {
 	for d := 0; d < 2*starlanes.TicksPerYear; d++ {
 		w.Step()
 	}
-	aether := economy.G("aether")
+	aether := engine.G("aether")
 	traded := func() (shipped, freight, stock float64) {
 		for _, tr := range w.Traders {
 			shipped += tr.Shipped
@@ -58,7 +58,7 @@ func TestNoAetherNoTrade(t *testing.T) {
 		for _, r := range w.Regions {
 			for _, f := range r.Firms {
 				switch f.Output {
-				case economy.Transport:
+				case engine.Transport:
 					freight += f.LastOutput
 				case aether:
 					stock += f.Inventory

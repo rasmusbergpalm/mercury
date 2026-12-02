@@ -2,7 +2,7 @@ package experiments
 
 // One target per experiment: go generate -run <name> ./experiments reruns
 // one, go generate ./experiments every one. The results go to data/;
-// tools/explainer/build.sh then rebuilds the economy page from them.
+// experiments/page/build.sh then builds the economy page from them.
 
 //go:generate go run ./run -out data base
 //go:generate go run ./run -out data strike

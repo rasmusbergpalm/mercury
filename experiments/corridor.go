@@ -3,7 +3,7 @@ package experiments
 import (
 	"math"
 
-	. "github.com/rasmusbergpalm/mercury/economy"
+	. "github.com/rasmusbergpalm/mercury/engine"
 )
 
 func init() {
@@ -61,13 +61,9 @@ func runCorridor(o *Out) {
 	o.Write("corridor.json", map[string]any{"route": route, "runs": corridorRuns})
 }
 
-// explainerCorridor takes the coast's cheap shipping away, so that every
-// hop costs 1, and makes the hops along route (a list of neighbouring
-// tiles) cost a tenth.
+// explainerCorridor makes every hop cost 1 (no cheap shipping along the
+// coast), and the hops along route (a list of neighbouring tiles) a tenth.
 func explainerCorridor(w *World, route []int) {
-	for _, r := range w.Regions {
-		r.Coastal = false
-	}
 	on := map[[2]int]bool{}
 	for i := 0; i+1 < len(route); i++ {
 		on[[2]int{route[i], route[i+1]}], on[[2]int{route[i+1], route[i]}] = true, true
@@ -90,7 +86,11 @@ func explainerCorridor(w *World, route []int) {
 // bottom-right: each step goes to the neighbour nearest the far corner,
 // and of those, to the one nearest the straight line between the corners.
 func explainerDiagonal(w *World) []int {
-	cube := func(r *Region) [3]int { x := r.Col - (r.Row-(r.Row&1))/2; z := r.Row; return [3]int{x, -x - z, z} }
+	cube := func(r *Region) [3]int {
+		row, col := rowOf(r), colOf(r)
+		x := col - (row-(row&1))/2
+		return [3]int{x, -x - row, row}
+	}
 	dist := func(a, b *Region) int {
 		ca, cb := cube(a), cube(b)
 		m := 0
@@ -101,7 +101,7 @@ func explainerDiagonal(w *World) []int {
 	}
 	start, goal := w.Regions[0], w.Regions[len(w.Regions)-1]
 	px := func(r *Region) (float64, float64) {
-		return float64(r.Col) + 0.5*float64(r.Row&1), 0.866 * float64(r.Row)
+		return float64(colOf(r)) + 0.5*float64(rowOf(r)&1), 0.866 * float64(rowOf(r))
 	}
 	off := func(r *Region) float64 {
 		x0, y0 := px(start)
