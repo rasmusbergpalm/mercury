@@ -3,7 +3,6 @@ package main
 import (
 	"testing"
 
-	"github.com/rasmusbergpalm/mercury/engine"
 	"github.com/rasmusbergpalm/mercury/examples/starlanes"
 )
 
@@ -40,9 +39,6 @@ func TestStarlanes(t *testing.T) {
 // Freight burns aether: with Cinder's wells making none, once the aether
 // already mined is burnt no ship moves and trade between the systems stops.
 func TestNoAetherNoTrade(t *testing.T) {
-	if err := starlanes.Load(); err != nil {
-		t.Fatal(err)
-	}
 	w, err := starlanes.Build()
 	if err != nil {
 		t.Fatal(err)
@@ -50,15 +46,15 @@ func TestNoAetherNoTrade(t *testing.T) {
 	for d := 0; d < 2*starlanes.TicksPerYear; d++ {
 		w.Step()
 	}
-	aether := engine.G("aether")
+	aether := w.G("aether")
 	traded := func() (shipped, freight, stock float64) {
 		for _, tr := range w.Traders {
 			shipped += tr.Shipped
 		}
 		for _, r := range w.Regions {
 			for _, f := range r.Firms {
-				switch f.Output {
-				case engine.Transport:
+				switch f.Good() {
+				case w.Transport:
 					freight += f.LastOutput
 				case aether:
 					stock += f.Inventory

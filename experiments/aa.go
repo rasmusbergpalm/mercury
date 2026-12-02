@@ -30,7 +30,7 @@ func runAA(o *Out) {
 		Bulk, Price, Made, HopsPerUnit float64
 	}
 	type aaRun struct {
-		w     *World
+		w     *Economy
 		good  string // the good whose bulk is changed ("" for the base)
 		bulks []float64
 		out   []travel
@@ -66,7 +66,7 @@ func runAA(o *Out) {
 				}
 				for _, reg := range w.Regions {
 					for _, f := range reg.Firms {
-						made[f.Output] += f.LastOutput / TicksPerYear
+						made[f.Good()] += f.LastOutput / TicksPerYear
 					}
 					for g, m := range reg.Markets {
 						price[g] += m.Price / float64(len(w.Regions)) / TicksPerYear

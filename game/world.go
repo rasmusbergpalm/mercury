@@ -7,10 +7,10 @@ import (
 	"github.com/rasmusbergpalm/mercury/engine"
 )
 
-// World is a game: the economy (engine.World) of a map whose tiles nations
+// World is a game: the economy (engine.Economy) of a map whose tiles nations
 // own, tax, defend and fight over.
 type World struct {
-	*engine.World
+	*engine.Economy
 	Regions []*Region // the economy's tiles, with what the game knows of them
 	// The hex grid the tiles sit on (europe1820.HexMap): its size, and each
 	// cell's tile (row*Cols+column), or -1 for sea.
@@ -70,15 +70,14 @@ type Region struct {
 
 // wrap makes a game of an economy: a game tile for each of its tiles, with
 // a buyer in its markets for whoever owns it.
-func wrap(e *engine.World, m *europe1820.HexMap) *World {
-	w := &World{World: e, Rows: m.Rows, Cols: m.Cols, grid: make([]int, m.Rows*m.Cols)}
+func wrap(e *engine.Economy, m *europe1820.HexMap) *World {
+	w := &World{Economy: e, Rows: m.Rows, Cols: m.Cols, grid: make([]int, m.Rows*m.Cols)}
 	for i := range w.grid {
 		w.grid[i] = m.At(i/m.Cols, i%m.Cols)
 	}
 	for i, r := range e.Regions {
 		g := &Region{Region: r, Row: m.Cells[i][0], Col: m.Cells[i][1], Terrain: m.Terrain[i], Coastal: m.Coastal[i], sites: m.Sites[i],
-			w: w, Collect: 1, Healthy: 1, buyer: engine.NewBuyer()}
-		r.Buyers = append(r.Buyers, g.buyer)
+			w: w, Collect: 1, Healthy: 1, buyer: r.NewBuyer()}
 		w.Regions = append(w.Regions, g)
 	}
 	return w
@@ -159,7 +158,7 @@ func (w *World) hop(l engine.Link) float64 {
 func (w *World) Step() {
 	w.runAI()
 	w.setLevers()
-	e := w.World
+	e := w.Economy
 	e.BeginTick()
 	e.PlanTrade()
 	w.planDay()
@@ -297,7 +296,7 @@ func (w *World) settleDay() {
 // Money is all cash in the world, the treasuries' with the rest; it is
 // conserved.
 func (w *World) Money() float64 {
-	s := w.World.Money()
+	s := w.Economy.Money()
 	for _, n := range w.Nations {
 		s += n.Treasury
 	}
@@ -327,7 +326,7 @@ func (w *World) refreshAllHops() {
 	for i, l := range w.Links {
 		w.Links[i].Hop = w.hop(l)
 	}
-	w.World.RefreshHops()
+	w.Economy.RefreshHops()
 	for _, t := range w.Traders {
 		if t.FixedDistance {
 			t.SetDistance(w.seaHop(t.Origin, t.Dest))
@@ -344,7 +343,7 @@ func (w *World) refreshHops(r *Region) {
 			w.Links[i].Hop = w.hop(l)
 		}
 	}
-	w.World.RefreshHopsAt(r.Region)
+	w.Economy.RefreshHopsAt(r.Region)
 }
 
 // seed is the game's seed (0 outside game worlds).
@@ -518,7 +517,7 @@ func (w *World) RemovePort(region int) error {
 	r.Port = false
 	gone := func(t *Trader) bool { return t.FixedDistance && (t.Origin == r.Region || t.Dest == r.Region) }
 	// every port had routes to and from this one
-	w.World.RemoveTraders(gone, func(x *engine.Region) bool { return w.Regions[x.ID].Port || x == r.Region })
+	w.Economy.RemoveTraders(gone, func(x *engine.Region) bool { return w.Regions[x.ID].Port || x == r.Region })
 	for i, id := range w.Ports {
 		if id == r.ID {
 			w.Ports = append(w.Ports[:i:i], w.Ports[i+1:]...)
@@ -598,7 +597,7 @@ func (w *World) openPort(r *Region) {
 				added = append(added, a, b)
 			}
 		}
-		w.World.AddTraders(added)
+		w.Economy.AddTraders(added)
 	}
 	w.Ports = append(w.Ports, r.ID)
 }
@@ -606,7 +605,7 @@ func (w *World) openPort(r *Region) {
 // borders reports whether a tile neighbours one of the nation's tiles.
 func (w *World) borders(n *Nation, r *Region) bool {
 	found := false
-	for _, x := range w.World.Adjacent(r.ID) {
+	for _, x := range w.Economy.Adjacent(r.ID) {
 		if w.Regions[x[0]].Nation == n {
 			found = true
 			break
@@ -686,7 +685,7 @@ func (w *World) GrantTech(nation int, tech string) {
 
 // landNeighbours calls f for each land tile next to r, until it returns false.
 func (w *World) landNeighbours(r *Region, f func(nb *Region) bool) {
-	for _, x := range w.World.Adjacent(r.ID) {
+	for _, x := range w.Economy.Adjacent(r.ID) {
 		if !f(w.Regions[x[0]]) {
 			return
 		}

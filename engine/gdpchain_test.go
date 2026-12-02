@@ -1,7 +1,6 @@
-package engine_test
+package engine
 
 import (
-	. "github.com/rasmusbergpalm/mercury/engine"
 	"math"
 	"testing"
 )
@@ -10,8 +9,12 @@ import (
 // the pounds. Prices moving with quantities unchanged leave it
 // alone, and a good that starts trading at an absurd price doesn't distort it.
 func TestRealGDPCountsGoodsNotPounds(t *testing.T) {
-	bread, coal := ConsumerGoods[0], G("coal")
-	r := BareRegion("x")
+	cat := smallCatalog(t)
+	bread, coal, NumGoods := cat.G("bread"), cat.G("coal"), cat.NumGoods
+	r, err := NewRegion(cat, "x", nil, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
 	month := func(qty, price, coalQty, coalPrice float64) {
 		c := &r.Real
 		c.AccNet, c.AccValue, c.AccVolume = make([]float64, NumGoods+1), make([]float64, NumGoods+1), make([]float64, NumGoods+1)
@@ -20,7 +23,8 @@ func TestRealGDPCountsGoodsNotPounds(t *testing.T) {
 			c.AccNet[coal], c.AccValue[coal], c.AccVolume[coal] = 30*coalQty, 30*coalQty*coalPrice, 30*coalQty
 		}
 		c.Ticks = 30
-		r.LinkWarmGDP()
+		r.warm = true
+		r.linkGDP()
 	}
 	month(10, 2, 0, 0)
 	if math.Abs(r.Real.Level-20) > 1e-9 {

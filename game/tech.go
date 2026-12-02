@@ -76,9 +76,8 @@ const (
 	era4 = 900000.0
 )
 
-// Techs is the tech tree, in a valid research order (prerequisites first;
-// set up with the economy, setUpEconomy).
-var Techs []Tech
+// Techs is the tech tree, in a valid research order (prerequisites first).
+var Techs = makeTechs()
 
 func makeTechs() []Tech {
 	return []Tech{
@@ -231,7 +230,7 @@ func makeTechs() []Tech {
 	}
 }
 
-var techIndex map[string]int
+var techIndex = makeTechIndex()
 
 func makeTechIndex() map[string]int {
 	m := map[string]int{}
@@ -336,7 +335,7 @@ func (w *World) hopsFrom(o int) []int {
 	for len(queue) > 0 {
 		a := queue[0]
 		queue = queue[1:]
-		for _, x := range w.World.Adjacent(a) {
+		for _, x := range w.Economy.Adjacent(a) {
 			if b := x[0]; d[b] < 0 {
 				d[b] = d[a] + 1
 				queue = append(queue, b)
@@ -554,7 +553,7 @@ func firmEnabled(f *Firm, owner *Nation) bool { return owner.allows(f.Name) }
 
 // FirmTech maps a firm or production method to the tech that switches it
 // on (EnableFirms); the rest work from the start.
-var FirmTech map[string]string
+var FirmTech = makeFirmTech()
 
 func makeFirmTech() map[string]string {
 	m := map[string]string{}

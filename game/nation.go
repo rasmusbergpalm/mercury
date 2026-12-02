@@ -19,9 +19,8 @@ type InfraLevel struct {
 	Tech      string             // technology needed to build it, if any
 }
 
-// InfraLevels are the infrastructure grades, from none upwards (set up
-// with the economy, setUpEconomy).
-var InfraLevels []InfraLevel
+// InfraLevels are the infrastructure grades, from none upwards.
+var InfraLevels = makeInfraLevels()
 
 func makeInfraLevels() []InfraLevel {
 	return []InfraLevel{
@@ -41,12 +40,11 @@ type Project struct {
 	Materials map[GoodID]float64 // other goods delivered so far
 }
 
-// Ports: what one costs (its materials are set up with the economy,
-// setUpEconomy). A port lets a coast tile trade directly with every other
-// port, at a cost that depends on distance at sea.
+// Ports: what one costs. A port lets a coast tile trade directly with
+// every other port, at a cost that depends on distance at sea.
 var (
 	PortCost      = 300.0
-	PortMaterials map[GoodID]float64
+	PortMaterials = map[GoodID]float64{G("wood"): 60}
 )
 
 // Required is the construction units the project needs in total.

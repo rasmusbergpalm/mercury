@@ -1,11 +1,9 @@
 package engine
 
 import (
+	"fmt"
 	"math"
 )
-
-// FactorKind says what a production factor is.
-type FactorKind int
 
 const (
 	LaborFactor FactorKind = iota
@@ -16,21 +14,6 @@ const (
 	// among its methods, never bought; its rent is part of the firm's profit.
 	DepositFactor
 )
-
-// Factor is one input of a Cobb-Douglas production function.
-type Factor struct {
-	Kind      FactorKind
-	Good      GoodID // for GoodFactor
-	Composite int    // for CompositeFactor, index into Composites
-	Exp       float64
-}
-
-// Labor, Input and Comp build factors.
-func Labor(exp float64) Factor              { return Factor{Kind: LaborFactor, Exp: exp} }
-func Input(good string, exp float64) Factor { return Factor{Kind: GoodFactor, Good: G(good), Exp: exp} }
-func Comp(name string, exp float64) Factor {
-	return Factor{Kind: CompositeFactor, Composite: CompositeID(name), Exp: exp}
-}
 
 // Sector classifies firms: land-bound producers, manufacturing, and services.
 type Sector int
@@ -45,80 +28,13 @@ var sectorNames = [...]string{"industry", "primary", "service"}
 
 func (s Sector) String() string { return sectorNames[s] }
 
-// Method is one way a firm makes its good: a Cobb-Douglas recipe
-// q = TFP * L^(1-s) * prod f_i^a_i over the L levels the firm runs it on,
-// with sum a_i = s < 1. Every firm has its first method; inventions add others
-// (NewMethod), more productive and needing machinery or fuel the first
-// doesn't. The firm runs each of its levels on one method, and its owners
-// refit a level from one method to another when the difference pays.
-type Method struct {
-	Name    string
-	Enabled bool // the firm may run it (a method not yet invented is off)
-	// short: an input it needs is out of play (nobody can make it yet, as
-	// engines before any engine works is switched on): it can't run, and owners don't build it
-	short   bool
-	Factors []Factor
-	// TFP is productivity per level, a lever (an outside improvement to the
-	// method raises it); BaseTFP is the recipe's.
-	TFP, BaseTFP float64
-
-	// Capital is what one of its levels is made of: the building
-	// (construction) and the machines in it (engines, tools, vehicles).
-	// Owners buy it to build a level and make good its wear (Good.Wear).
-	Capital []Stock
-	// levels it runs; the firm's first method runs the levels the others
-	// don't (see MethodLevels)
-	Levels int
-	Output float64 // what it made today
-
-	planLabor, labor float64   // today's plan, and what it got
-	deposit          float64   // its share of the firm's deposit today
-	planQty          []float64 // per good
-	powLevels        int
-	levelsPow        float64 // L^(1-s), cached
-}
-
-// checkInputs marks the method short when some input of it, or a good its
-// levels are made of, is out of play.
-func (m *Method) checkInputs(made []bool) {
-	m.short = false
-	if made == nil {
-		return
-	}
-	for _, s := range m.Capital {
-		m.short = m.short || !made[s.Good]
-	}
-	for _, fc := range m.Factors {
-		switch fc.Kind {
-		case GoodFactor:
-			m.short = m.short || !made[fc.Good]
-		case CompositeFactor:
-			any := false
-			for _, g := range Composites[fc.Composite].Goods {
-				any = any || made[g]
-			}
-			m.short = m.short || !any
-		}
-	}
-}
-
-// Runs reports whether the method can run: switched on, its inputs in play.
-func (m *Method) Runs() bool { return m.Enabled && !m.short }
-
-// exponentSum is s, the variable factors' share.
-func (m *Method) exponentSum() float64 {
-	s := 0.0
-	for _, fc := range m.Factors {
-		s += fc.Exp
-	}
-	return s
-}
-
 // Firm turns labor and inputs into one output good, on its levels, by its
 // methods.
 type Firm struct {
 	Name   string
-	Output GoodID
+	Output string // the good it makes (Good: its index in its catalog)
+	good   GoodID
+	cat    *Catalog // its economy's
 	// Methods are the ways it can make its good, its first one first.
 	Methods []*Method
 	// Levels of buildings, over all its methods. Output is constant-returns
@@ -184,178 +100,6 @@ type Firm struct {
 	levelValue float64   // what an average level of it is worth at today's prices
 }
 
-// Stock is a quantity of a good.
-type Stock struct {
-	Good GoodID
-	Qty  float64
-}
-
-// Expansion is a level under construction for a firm, run by its method
-// Method: a new one, or, with Refit, one of method From's refitted. Need is
-// what it takes, Got what has been delivered of each.
-type Expansion struct {
-	Need     []Stock
-	Got      []float64
-	External bool // paid for from outside (else by the firm's owners)
-	Levels   int  `json:",omitempty"` // the levels it builds (0: one)
-	Opened   int  `json:",omitempty"` // of those, the levels already finished and working
-	Method   int  `json:",omitempty"`
-	Refit    bool `json:",omitempty"`
-	From     int  `json:",omitempty"`
-}
-
-// refitShare is the share of a level's building work a refit takes: the
-// building stays, the new machines are put in.
-const refitShare = 0.4
-
-// NewLevel is an expansion that builds a level of the firm's method-th
-// method: all it is made of.
-func NewLevel(f *Firm, method int, external bool) *Expansion {
-	return NewLevels(f, method, 1, external)
-}
-
-// NewLevels is an expansion that builds n levels of the firm's method-th
-// method at once.
-func NewLevels(f *Firm, method, n int, external bool) *Expansion {
-	need := make([]Stock, len(f.Methods[method].Capital))
-	for i, s := range f.Methods[method].Capital {
-		need[i] = Stock{s.Good, s.Qty * float64(n)}
-	}
-	e := newExpansion(need, external, method)
-	if n > 1 {
-		e.Levels = n
-	}
-	return e
-}
-
-// NewRefit is an expansion that refits one of the firm's levels from its
-// method from to its method to: the machines the new method has more of
-// than the old, and refitShare of its building work.
-func NewRefit(f *Firm, from, to int, external bool) *Expansion {
-	old, new := f.Methods[from].Capital, f.Methods[to].Capital
-	var need []Stock
-	for _, s := range new {
-		q := s.Qty
-		if s.Good == Construction {
-			q *= refitShare
-		} else {
-			for _, o := range old {
-				if o.Good == s.Good {
-					q -= o.Qty
-				}
-			}
-		}
-		if q > 0 {
-			need = append(need, Stock{s.Good, q})
-		}
-	}
-	if len(need) == 0 {
-		need = []Stock{{Construction, refitShare * LevelCost}}
-	}
-	e := newExpansion(need, external, to)
-	e.Refit, e.From = true, from
-	return e
-}
-
-// NewBuilding is an expansion that takes qty of construction alone.
-func NewBuilding(qty float64, external bool) *Expansion {
-	return newExpansion([]Stock{{Construction, qty}}, external, 0)
-}
-
-func newExpansion(need []Stock, external bool, method int) *Expansion {
-	return &Expansion{Need: append([]Stock(nil), need...), Got: make([]float64, len(need)), External: external, Method: method}
-}
-
-// Copy is a copy of the expansion that shares nothing with it.
-func (e *Expansion) Copy() *Expansion {
-	c := *e
-	c.Need, c.Got = append([]Stock(nil), e.Need...), append([]float64(nil), e.Got...)
-	return &c
-}
-
-// Left is how much of good g the expansion still needs.
-func (e *Expansion) Left(g GoodID) float64 {
-	for i, s := range e.Need {
-		if s.Good == g {
-			return math.Max(0, s.Qty-e.Got[i])
-		}
-	}
-	return 0
-}
-
-// Deliver puts qty of good g into the expansion.
-func (e *Expansion) Deliver(g GoodID, qty float64) {
-	for i, s := range e.Need {
-		if s.Good == g {
-			e.Got[i] += qty
-			return
-		}
-	}
-}
-
-// Done reports whether everything the expansion needs has been delivered.
-func (e *Expansion) Done() bool {
-	for i, s := range e.Need {
-		if e.Got[i] < s.Qty-1e-9 {
-			return false
-		}
-	}
-	return true
-}
-
-// ready is the share of the expansion that could stand: the least share
-// delivered of any good it needs.
-func (e *Expansion) ready() float64 {
-	r := 1.0
-	for i, s := range e.Need {
-		if s.Qty > 0 {
-			r = math.Min(r, e.Got[i]/s.Qty)
-		}
-	}
-	return r
-}
-
-// Progress is the share of what it needs delivered, each good alike.
-func (e *Expansion) Progress() float64 {
-	p := 0.0
-	for i, s := range e.Need {
-		p += math.Min(1, e.Got[i]/s.Qty) / float64(len(e.Need))
-	}
-	return p
-}
-
-// Value is what is still to be delivered, at prices.
-func (e *Expansion) Value(prices []float64) float64 {
-	v := 0.0
-	for i, s := range e.Need {
-		v += math.Max(0, s.Qty-e.Got[i]) * prices[s.Good]
-	}
-	return v
-}
-
-// LevelCost is the construction a level takes where its recipe names no
-// capital: priced so that a tile's capital is worth about three to four
-// years of its output, as Europe's was in the 19th century.
-const LevelCost = 1200.0
-
-// levelOf is a method's capital, or LevelCost of construction if it has
-// none.
-func levelOf(c []Stock) []Stock {
-	if len(c) == 0 {
-		return []Stock{{Construction, LevelCost}}
-	}
-	return c
-}
-
-// LevelValue is what a level of the method is made of, at prices.
-func (m *Method) LevelValue(prices []float64) float64 {
-	v := 0.0
-	for _, s := range m.Capital {
-		v += s.Qty * prices[s.Good]
-	}
-	return v
-}
-
 // CapitalValue is what the firm's levels are made of, at prices.
 func (f *Firm) CapitalValue(prices []float64) float64 {
 	v := 0.0
@@ -373,7 +117,7 @@ func (f *Firm) wear(prices []float64) float64 {
 	for i, m := range f.Methods {
 		if l := f.MethodLevels(i); l > 0 {
 			for _, s := range m.Capital {
-				v += float64(l) * s.Qty * Goods[s.Good].Wear * prices[s.Good]
+				v += float64(l) * s.Qty * f.cat.Goods[s.Good].Wear * prices[s.Good]
 			}
 		}
 	}
@@ -518,21 +262,92 @@ func (f *Firm) WorstMethod(prices []float64, wage float64) (int, float64) {
 // firmCashBuffer is the cash a firm keeps beyond what its plan needs.
 const firmCashBuffer = 20.0
 
-// NewFirm makes a firm with one method, its first.
-func NewFirm(name string, output GoodID, tfp float64, factors []Factor, cash float64) *Firm {
-	return &Firm{Name: name, Output: output, Cash: cash,
-		Methods: []*Method{NewMethod(name, tfp, factors)},
-		Levels:  1, Enabled: true, Agglom: 1, Mult: 1,
-		Inputs: make([]float64, NumGoods), CapitalIn: make([]float64, NumGoods),
-		investWant: make([]float64, NumGoods), upkeepWant: make([]float64, NumGoods),
-		PlanQty: make([]float64, NumGoods), PlanHas: make([]bool, NumGoods)}
+// FirmSpec describes a firm: what it makes, its ways of making it, and
+// how it is held. Goods and composites are named; NewFirm finds them in a
+// catalog.
+type FirmSpec struct {
+	Name    string
+	Output  string       // the good it makes
+	Methods []MethodSpec // its ways of making it, its first one first
+	Sector  Sector
+	// Payback multiplies the ticks of profit its owners accept a new level
+	// to repay (0: as any other firm's).
+	Payback float64 `json:",omitempty"`
+	// Fixed: its levels are all it will ever have, and they don't wear (the
+	// tile's land, which no one builds).
+	Fixed   bool    `json:",omitempty"`
+	Deposit float64 `json:",omitempty"` // the deposit it works, for a DepositFactor
+	Levels  int     `json:",omitempty"` // the levels it starts with (0: one)
+	Cash    float64 `json:",omitempty"` // its cash at the start
+	// StartsOff: it doesn't work until whoever runs the economy switches it
+	// on (an invention not yet made: Firm.Enabled).
+	StartsOff bool `json:",omitempty"`
 }
 
-// NewMethod makes a method, switched on, a level of which is LevelCost of
-// construction (set its Capital for another).
-func NewMethod(name string, tfp float64, factors []Factor) *Method {
-	return &Method{Name: name, Enabled: true, Factors: factors, TFP: tfp, BaseTFP: tfp, Capital: levelOf(nil), planQty: make([]float64, NumGoods)}
+// NewFirm makes a firm of a catalog's goods, ready to plan and produce:
+// its methods, with their goods and composites found in the catalog.
+func NewFirm(c *Catalog, s FirmSpec) (*Firm, error) {
+	if c == nil {
+		return nil, fmt.Errorf("firm %s: no catalog", s.Name)
+	}
+	if len(s.Methods) == 0 {
+		return nil, fmt.Errorf("firm %s: no method", s.Name)
+	}
+	g, ok := c.Good(s.Output)
+	if !ok {
+		return nil, fmt.Errorf("firm %s makes %q, which is no good", s.Name, s.Output)
+	}
+	n := c.NumGoods
+	f := &Firm{Name: s.Name, Output: s.Output, good: g, cat: c, Cash: s.Cash,
+		Levels: 1, Enabled: !s.StartsOff, Agglom: 1, Mult: 1,
+		Sector: s.Sector, Payback: s.Payback, Deposit: s.Deposit,
+		Inputs: make([]float64, n), CapitalIn: make([]float64, n),
+		investWant: make([]float64, n), upkeepWant: make([]float64, n),
+		PlanQty: make([]float64, n), PlanHas: make([]bool, n)}
+	if s.Levels > 0 {
+		f.Levels = s.Levels
+	}
+	for i, ms := range s.Methods {
+		name := ms.Name
+		if name == "" && i == 0 {
+			name = s.Name
+		}
+		m := &Method{Name: name, Enabled: !ms.StartsOff, TFP: ms.TFP, BaseTFP: ms.TFP, planQty: make([]float64, n)}
+		for _, fc := range ms.Factors {
+			switch fc.Kind {
+			case GoodFactor:
+				if fc.Good, ok = c.Good(fc.Name); !ok {
+					return nil, fmt.Errorf("firm %s, method %s: no good %q", s.Name, name, fc.Name)
+				}
+			case CompositeFactor:
+				if fc.Composite = c.Composite(fc.Name); fc.Composite < 0 {
+					return nil, fmt.Errorf("firm %s, method %s: no composite %q", s.Name, name, fc.Name)
+				}
+			}
+			m.Factors = append(m.Factors, fc)
+		}
+		capital := ms.Capital
+		if len(capital) == 0 {
+			capital = []Stock{{Name: "construction", Qty: LevelCost}}
+		}
+		if !s.Fixed {
+			for _, st := range capital {
+				if st.Good, ok = c.Good(st.Name); !ok {
+					return nil, fmt.Errorf("firm %s, method %s: capital of no good %q", s.Name, name, st.Name)
+				}
+				m.Capital = append(m.Capital, st)
+			}
+		}
+		f.Methods = append(f.Methods, m)
+	}
+	if s.Fixed {
+		f.Fixed, f.MaxLevels = true, f.Levels
+	}
+	return f, nil
 }
+
+// Good is the good the firm makes (Output), in its catalog.
+func (f *Firm) Good() GoodID { return f.good }
 
 // TFP is the productivity per level of the firm's first method.
 func (f *Firm) TFP() float64 { return f.Methods[0].TFP }
@@ -544,7 +359,7 @@ func (f *Firm) unitCost(fc Factor, prices []float64, wage float64) float64 {
 	case DepositFactor: // what a unit of its deposit earns it
 		return math.Max(f.DepositRent, 1e-9)
 	case CompositeFactor:
-		c := Composites[fc.Composite]
+		c := f.cat.Composites[fc.Composite]
 		return PriceIndex(prices, c.Goods, c.Sigma)
 	default:
 		return prices[fc.Good]
@@ -556,7 +371,7 @@ func (f *Firm) unitCost(fc Factor, prices []float64, wage float64) float64 {
 // share of revenue, one less the exponents. Owners compare methods by it.
 func (f *Firm) LevelProfit(i int, prices []float64, wage float64) float64 {
 	m := f.Methods[i]
-	p := f.worth(prices[f.Output])
+	p := f.worth(prices[f.good])
 	k, s := m.TFP*f.Agglom*f.Mult, 0.0
 	for _, fc := range m.Factors {
 		k *= math.Pow(fc.Exp*p/f.unitCost(fc, prices, wage), fc.Exp)
@@ -606,7 +421,7 @@ func (f *Firm) Plan(prices []float64, wage float64) {
 	if !f.Enabled {
 		return
 	}
-	p := f.worth(prices[f.Output])
+	p := f.worth(prices[f.good])
 	type plan struct {
 		m    *Method
 		want []float64
@@ -728,7 +543,7 @@ func (f *Firm) Plan(prices []float64, wage float64) {
 				pl.m.planQty[fc.Good] += w
 				f.PlanHas[fc.Good] = true
 			case CompositeFactor:
-				c := Composites[fc.Composite]
+				c := f.cat.Composites[fc.Composite]
 				for k, x := range Split(w, prices, c.Goods, c.Sigma) {
 					pl.m.planQty[c.Goods[k]] += x
 					f.PlanHas[c.Goods[k]] = true
@@ -752,16 +567,6 @@ func (f *Firm) methodIndex(m *Method) int {
 	return -1
 }
 
-// holds reports whether the method works a deposit.
-func (m *Method) holds() bool {
-	for _, fc := range m.Factors {
-		if fc.Kind == DepositFactor {
-			return true
-		}
-	}
-	return false
-}
-
 // methodInputs is method m's share of what the firm got today: of each
 // good, its planned share (all of it, for a firm's only method).
 func (f *Firm) methodInputs(m *Method, out []float64) {
@@ -774,22 +579,6 @@ func (f *Firm) methodInputs(m *Method, out []float64) {
 		default:
 			out[g] = 0
 		}
-	}
-}
-
-// factorAmount is how much of a factor a method has, of its labor, goods
-// and its share of the deposit.
-func factorAmount(fc Factor, m *Method, labor float64, inputs []float64) float64 {
-	switch fc.Kind {
-	case LaborFactor:
-		return labor
-	case DepositFactor:
-		return m.deposit
-	case CompositeFactor:
-		c := Composites[fc.Composite]
-		return Aggregate(inputs, c.Goods, c.Sigma)
-	default:
-		return math.Max(inputs[fc.Good], 0)
 	}
 }
 
@@ -817,7 +606,7 @@ func (f *Firm) Produce() float64 {
 		}
 		x := f.effectiveTFP(i)
 		for _, fc := range m.Factors {
-			x *= math.Pow(factorAmount(fc, m, m.labor, in), fc.Exp)
+			x *= math.Pow(factorAmount(f.cat, fc, m, m.labor, in), fc.Exp)
 		}
 		m.Output = x
 		q += x

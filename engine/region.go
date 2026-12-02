@@ -1,14 +1,19 @@
 package engine
 
-import "math"
+import (
+	"fmt"
+	"math"
+)
 
 // Region is a tile of the world, joined to others by links, with its own pops, firms, labor
 // market and goods markets.
 type Region struct {
 	ID      int
 	Name    string
+	cat     *Catalog // its goods
+	joined  bool     // in an economy (NewEconomy)
 	Firms   []*Firm
-	made    []bool // shared with the world (World.refreshMade)
+	made    []bool // shared with the world (Economy.refreshMade)
 	Pops    []*Pop
 	Markets []*Market // indexed by good
 	Wage    float64
@@ -18,7 +23,7 @@ type Region struct {
 
 	UtilityEMA float64 // smoothed utility per person; migration follows it
 
-	// The levers (see levers.go), and the accounts.
+	// The levers (see the package doc), and the accounts.
 	IncomeTax    float64  // the share withheld from every income paid here
 	Withheld     float64  // taxes withheld, until someone takes them
 	Duties       float64  // import duties collected here, until someone takes them
@@ -47,18 +52,16 @@ type Region struct {
 // demand.
 const wageSpeed = 0.1
 
-// newRegion makes a region with n identical pops.
-func newRegion(id int, name string, firms []*Firm, nPops int, popSize, popCash float64) *Region {
-	r := &Region{ID: id, Name: name, Firms: firms, Wage: 1,
-		outbound: make([][]*Trader, NumGoods), inbound: make([][]*Trader, NumGoods), bidders: make([][]*Trader, NumGoods),
-		prices: make([]float64, NumGoods), PaybackMult: 1, SpoilageMult: 1, SpendShare: DefaultSpendShare}
-	for i := 0; i < nPops; i++ {
-		r.addPop(NewPop(popSize, popCash))
-	}
-	for g := range Goods {
+// newRegion makes a region of a catalog's goods, with its firms and no
+// people: a market for each good, and its merchants.
+func newRegion(c *Catalog, name string, firms []*Firm) *Region {
+	n := c.NumGoods
+	r := &Region{Name: name, cat: c, Firms: firms, Wage: 1, PaybackMult: 1, SpoilageMult: 1, SpendShare: DefaultSpendShare,
+		outbound: make([][]*Trader, n), inbound: make([][]*Trader, n), bidders: make([][]*Trader, n), prices: make([]float64, n)}
+	for g := range c.Goods {
 		speed := priceSpeed
-		if Goods[g].PriceSpeed > 0 {
-			speed = Goods[g].PriceSpeed
+		if c.Goods[g].PriceSpeed > 0 {
+			speed = c.Goods[g].PriceSpeed
 		}
 		r.Markets = append(r.Markets, &Market{Good: GoodID(g), Price: 1, Speed: speed, MinVolume: 0.1})
 	}
@@ -66,10 +69,37 @@ func newRegion(id int, name string, firms []*Firm, nPops int, popSize, popCash f
 	return r
 }
 
-// addPop adds a pop to the region.
-func (r *Region) addPop(p *Pop) {
+// AddFirm adds a firm of the region's catalog: a new trade set up in it.
+func (r *Region) AddFirm(f *Firm) error {
+	if f == nil || f.cat != r.cat {
+		return fmt.Errorf("region %s: a firm of another catalog", r.Name)
+	}
+	for _, x := range r.Firms {
+		if x.Name == f.Name {
+			return fmt.Errorf("region %s: it has a firm named %q", r.Name, f.Name)
+		}
+	}
+	r.Firms = append(r.Firms, f)
+	r.firmsBuying, r.firmsMaking = nil, nil // (indexed again)
+	return nil
+}
+
+// AddPop adds a pop of the region's catalog.
+func (r *Region) AddPop(p *Pop) error {
+	if p == nil || p.cat != r.cat {
+		return fmt.Errorf("region %s: a pop of another catalog", r.Name)
+	}
 	r.Pops = append(r.Pops, p)
-	r.popDemand = append(r.popDemand, make([]float64, NumGoods))
+	r.popDemand = append(r.popDemand, make([]float64, r.cat.NumGoods))
+	return nil
+}
+
+// NewBuyer makes an outside buyer for the region's markets, with no bids,
+// and adds it.
+func (r *Region) NewBuyer() *Buyer {
+	b := &Buyer{Bid: make([]float64, r.cat.NumGoods), Got: make([]float64, r.cat.NumGoods)}
+	r.Buyers = append(r.Buyers, b)
+	return b
 }
 
 // connect hands each route to the trading house of the tile it leaves from
@@ -81,14 +111,14 @@ func connect(traders []*Trader) {
 		t.slot = len(r.House.Routes)
 		r.House.Routes = append(r.House.Routes, t)
 		r.outbound[t.Good] = append(r.outbound[t.Good], t)
-		r.outbound[Transport] = append(r.outbound[Transport], t)
+		r.outbound[r.cat.Transport] = append(r.outbound[r.cat.Transport], t)
 		t.Dest.inbound[t.Good] = append(t.Dest.inbound[t.Good], t)
 	}
 }
 
 // Prices returns the current price of every good (a fresh slice).
 func (r *Region) Prices() []float64 {
-	out := make([]float64, NumGoods)
+	out := make([]float64, len(r.Markets))
 	for g, m := range r.Markets {
 		out[g] = m.Price
 	}
@@ -116,7 +146,7 @@ func (r *Region) Plan() {
 		}
 		if len(f.Methods) > 1 {
 			for _, m := range f.Methods {
-				m.checkInputs(r.made)
+				m.checkInputs(r.cat, r.made)
 			}
 		}
 		f.Plan(prices, r.Wage)
@@ -127,7 +157,7 @@ func (r *Region) Plan() {
 // tick, unless its good says otherwise (Good.PriceSpeed).
 const priceSpeed = 0.1
 
-// Investment rules (when World.Investment is on). The engine counts ticks;
+// Investment rules (when Economy.Investment is on). The engine counts ticks;
 // these are calibrated for a tick of a day, as in the example economy.
 const (
 	// a new level must repay its cost in 3650 ticks of profit: at a tick a
@@ -191,7 +221,7 @@ func (r *Region) planInvestment() {
 	payback := float64(investPayback)
 	payback *= r.PaybackMult
 	if r.investBuying == nil {
-		r.investBuying = make([][]int, NumGoods)
+		r.investBuying = make([][]int, r.cat.NumGoods)
 	}
 	for g := range r.investBuying {
 		r.investBuying[g] = r.investBuying[g][:0]
@@ -263,7 +293,7 @@ func (r *Region) planInvestment() {
 		if f.Enabled && f.ProfitEMA > 0 { // capital that loses money is left to wear out
 			f.capitalStock(want)
 			for g := range want {
-				want[g] *= Goods[g].Wear
+				want[g] *= r.cat.Goods[g].Wear
 				f.upkeepWant[g] = want[g]
 			}
 		}
@@ -439,7 +469,7 @@ type agentRef struct {
 // The rest (most routes, on a big map) bid nothing, so the markets skip them.
 func (r *Region) listBidders(planned []*Trader) {
 	if r.bidders == nil {
-		r.bidders = make([][]*Trader, NumGoods)
+		r.bidders = make([][]*Trader, r.cat.NumGoods)
 	}
 	for g := range r.bidders {
 		r.bidders[g] = r.bidders[g][:0]
@@ -448,7 +478,7 @@ func (r *Region) listBidders(planned []*Trader) {
 	for _, t := range planned {
 		if t.Active || t.StockOrigin > 0 {
 			r.bidders[t.Good] = append(r.bidders[t.Good], t)
-			r.bidders[Transport] = append(r.bidders[Transport], t)
+			r.bidders[r.cat.Transport] = append(r.bidders[r.cat.Transport], t)
 		}
 	}
 }
@@ -463,15 +493,15 @@ type marketScratch struct {
 // indexFirms lists, per good, the firms that may buy it (it is one of their
 // inputs) and those that make it, in firm order.
 func (r *Region) indexFirms() {
-	r.firmsBuying, r.firmsMaking = make([][]int, NumGoods), make([][]int, NumGoods)
+	r.firmsBuying, r.firmsMaking = make([][]int, r.cat.NumGoods), make([][]int, r.cat.NumGoods)
 	for i, f := range r.Firms {
-		r.firmsMaking[f.Output] = append(r.firmsMaking[f.Output], i)
+		r.firmsMaking[f.good] = append(r.firmsMaking[f.good], i)
 		for _, fc := range f.factors() {
 			switch fc.Kind {
 			case GoodFactor:
 				r.addBuyer(fc.Good, i)
 			case CompositeFactor:
-				for _, g := range Composites[fc.Composite].Goods {
+				for _, g := range r.cat.Composites[fc.Composite].Goods {
 					r.addBuyer(g, i)
 				}
 			}
@@ -490,7 +520,7 @@ func (r *Region) addBuyer(g GoodID, firm int) {
 func (r *Region) GoodsMarkets() {
 	prices := r.refreshPrices()
 	var plan demandPlan // the same prices for every pop here
-	plan.prepare(prices)
+	plan.prepare(r.cat.Needs, prices)
 	for i, p := range r.Pops {
 		p.demand(&plan, r.SpendShare, r.popDemand[i])
 		for g := range p.Consumed {
@@ -505,7 +535,7 @@ func (r *Region) GoodsMarkets() {
 	defer func() { sc.bids, sc.asks, sc.bidRefs, sc.askRefs = bids, asks, bidRefs, askRefs }()
 	for g, market := range r.Markets {
 		gid := GoodID(g)
-		if r.made != nil && !r.made[g] { // not in play yet (World.refreshMade)
+		if r.made != nil && !r.made[g] { // not in play yet (Economy.refreshMade)
 			market.Supply, market.Demand = 0, 0
 			continue
 		}
@@ -666,7 +696,7 @@ func (r *Region) capUnsuppliedPrices() {
 // Produce decays unsold stock, then lets every firm produce.
 func (r *Region) Produce() {
 	for _, f := range r.Firms {
-		f.Inventory *= 1 - Goods[f.Output].Spoilage
+		f.Inventory *= 1 - r.cat.Goods[f.good].Spoilage
 		f.Produce()
 	}
 }
@@ -763,7 +793,7 @@ const (
 // average: Q/(Q+r) per basic need group (0 = nothing, 1 = plenty).
 func (r *Region) BasicNeedsMet() float64 {
 	s, n := 0.0, 0
-	for _, nd := range Needs {
+	for _, nd := range r.cat.Needs {
 		if nd.Tier != Basic {
 			continue
 		}
@@ -834,10 +864,219 @@ func (r *Region) TierSpend(prices []float64) [NumTiers]float64 {
 	var out [NumTiers]float64
 	for _, p := range r.Pops {
 		for g, q := range p.Consumed {
-			if t := TierOf[g]; t >= 0 && q > 0 {
+			if t := r.cat.TierOf[g]; t >= 0 && q > 0 {
 				out[t] += q * prices[g]
 			}
 		}
 	}
 	return out
+}
+
+// NewRegion makes a region (a tile) of a catalog's goods: a market for
+// each, its firms (of the same catalog, in their order: the economy
+// decides what a region makes and where), and people (0: a hundred), who
+// start with 10 a head of spending a tick, in savings of a twentieth
+// (DefaultSpendShare): one group of workers, a few of whom are made
+// owners. It works on its own (its markets clear, its firms plan and
+// produce) until NewEconomy joins it to others.
+func NewRegion(c *Catalog, name string, firms []*Firm, people float64) (*Region, error) {
+	if c == nil {
+		return nil, fmt.Errorf("region %s: no catalog", name)
+	}
+	seen := map[string]bool{}
+	for i, f := range firms {
+		switch {
+		case f == nil:
+			return nil, fmt.Errorf("region %s: firm %d missing", name, i)
+		case f.cat != c:
+			return nil, fmt.Errorf("region %s: firm %s is of another catalog", name, f.Name)
+		case seen[f.Name]:
+			return nil, fmt.Errorf("region %s: two firms named %q", name, f.Name)
+		}
+		seen[f.Name] = true
+	}
+	if people == 0 {
+		people = 100
+	}
+	if !(people > 0) || math.IsInf(people, 1) {
+		return nil, fmt.Errorf("region %s: people must be positive", name)
+	}
+	r := newRegion(c, name, firms)
+	r.AddPop(NewPop(c, people, 10*people/DefaultSpendShare))
+	addOwnerClasses(r)
+	return r, nil
+}
+
+// Owner classes: each is this share of a tile's people and
+// starts with this share of its cash (so owners are much richer per head).
+const (
+	OwnerPeopleShare = 0.04
+	OwnerCashShare   = 0.10
+)
+
+// addOwnerClasses turns part of a tile's people into an owner pop.
+func addOwnerClasses(r *Region) {
+	pop, cash := r.Population(), 0.0
+	for _, p := range r.Pops {
+		cash += p.Cash
+	}
+	for _, p := range r.Pops {
+		p.Size *= 1 - OwnerPeopleShare
+		p.Cash *= 1 - OwnerCashShare
+	}
+	p := NewPop(r.cat, OwnerPeopleShare*pop, OwnerCashShare*cash)
+	p.Class = Owners
+	r.AddPop(p)
+}
+
+// PayIncome splits an income payment to a pop into what the pop keeps and
+// the tax withheld.
+func (r *Region) PayIncome(p *Pop, amount float64) {
+	if r.IncomeTax == 0 {
+		p.Cash += amount
+		p.Income += amount
+		return
+	}
+	tax := amount * r.IncomeTax
+	p.Cash += amount - tax
+	p.Income += amount - tax
+	r.Withheld += tax
+}
+
+// shipAll sends what each of the tile's routes can ship today.
+func (r *Region) shipAll() {
+	for _, t := range r.House.today { // the rest are idle: they ship nothing
+		t.Ship()
+	}
+}
+
+// StarvationRate is the share of a group of people who die a tick when
+// they have been wholly without their subsistence needs for a while;
+// short of that, the share is StarvationRate * Want^2 (Pop.Want, the
+// running average of 1 - SubsistenceMet), so a slight shortfall kills few
+// and a famine many. At a tick a day, with nothing at all, about half die
+// in two months, as in the worst famines; nobody starves in an economy
+// whose needs have no subsistence level.
+const StarvationRate = 0.01
+
+// starveFloor is the fewest people a famine leaves on a tile.
+const starveFloor = 1.0
+
+// wantTicks is about how many ticks of want Pop.Want averages over: people
+// get through a bad day or week on what they have put by, not through a
+// month (at a tick a day).
+const wantTicks = 30.0
+
+// starve applies a tick of deaths from want, whether or not the people
+// otherwise grow (Economy.Demography). A famine can take a tile far below
+// MinPopulation, the floor migration keeps, but never empties it
+// (starveFloor). The dead's savings stay with the living.
+func (r *Region) starve() {
+	deaths := make([]float64, len(r.Pops))
+	total := 0.0
+	for i, p := range r.Pops {
+		if p.Size <= 0 {
+			continue
+		}
+		for g, q := range p.Consumed {
+			p.perPerson[g] = q / p.Size
+		}
+		p.Want += (1 - r.cat.SubsistenceMet(p.perPerson) - p.Want) / wantTicks
+		deaths[i] = p.Size * StarvationRate * p.Want * p.Want
+		total += deaths[i]
+	}
+	if total <= 0 {
+		return
+	}
+	scale := math.Min(1, math.Max(0, r.Population()-starveFloor)/total)
+	for i, p := range r.Pops {
+		p.Size -= deaths[i] * scale
+	}
+}
+
+// accumulateGDP adds today's net output and trade to the period's sums.
+func (r *Region) accumulateGDP() {
+	c, n, public := &r.Real, r.cat.NumGoods, r.cat.publicSlot
+	if c.AccNet == nil {
+		c.AccNet, c.AccValue, c.AccVolume = make([]float64, n+1), make([]float64, n+1), make([]float64, n+1)
+	}
+	for _, f := range r.Firms {
+		c.AccNet[f.good] += f.LastOutput
+		for g, q := range f.Used {
+			c.AccNet[g] -= q
+		}
+	}
+	// work for outside employers, at what it costs
+	for _, b := range r.Buyers {
+		c.AccNet[public] += b.Hired
+		c.AccValue[public] += b.Hired * r.Wage
+		c.AccVolume[public] += b.Hired
+	}
+	// the transport the tile's merchants used up moving goods is an input
+	// to trade, like a firm's coal, not a product anyone consumes: hauling
+	// adds to GDP only through the goods it brings where they are worth more
+	for _, t := range r.House.today {
+		c.AccNet[r.cat.Transport] -= t.UsedTransport
+	}
+	for g, m := range r.Markets {
+		if v := math.Min(m.Supply, m.Demand); v > 1e-9 {
+			c.AccValue[g] += m.Price * v
+			c.AccVolume[g] += v
+		}
+	}
+	c.Ticks++
+}
+
+// linkGDP closes the period: it links the period's average net output to the
+// last period's, starts a new period, and returns the tile's part in the link
+// for its group's chain (see LinkGDP).
+func (r *Region) linkGDP() gdpLink {
+	c := &r.Real
+	if c.Ticks == 0 {
+		r.accumulateGDP() // a sample before the first tick ends: use today
+	}
+	net, price := make([]float64, r.cat.NumGoods+1), make([]float64, r.cat.NumGoods+1)
+	for g := range net {
+		net[g] = c.AccNet[g] / float64(c.Ticks)
+		if c.AccVolume[g] > 0 {
+			price[g] = c.AccValue[g] / c.AccVolume[g]
+		}
+	}
+	k := gdpLink{now: math.Max(0, value(price, net))}
+	if c.PrevNet != nil {
+		// only goods that traded in both periods at settled prices link the
+		// chain: a new good's first prices are wild (it had drifted while
+		// nobody sold any) and fall fast as it comes in, so it joins once
+		// its price moves by less than settledMove-fold in a period against
+		// the typical good's (so a general inflation or deflation doesn't
+		// unsettle every good at once)
+		var moves []float64
+		for g := range net {
+			if a, b := c.PrevPrice[g], price[g]; a > 0 && b > 0 {
+				moves = append(moves, b/a)
+			}
+		}
+		typical := median(moves)
+		p0, p1 := make([]float64, len(net)), make([]float64, len(net))
+		for g := range net {
+			if a, b := c.PrevPrice[g], price[g]; a > 0 && b > 0 {
+				if m := b / a / typical; m < settledMove && m > 1/settledMove {
+					p0[g], p1[g] = a, b
+				}
+			}
+		}
+		k.l0, k.l1 = value(p0, c.PrevNet), value(p0, net)
+		k.q0, k.q1 = value(p1, c.PrevNet), value(p1, net)
+	}
+	if r.warm {
+		c.Level = chain(c.Level, k)
+	} else {
+		c.Level = k.now
+	}
+	c.PrevNet, c.PrevPrice = net, price
+	for g := range c.AccNet {
+		c.AccNet[g], c.AccValue[g], c.AccVolume[g] = 0, 0, 0
+	}
+	c.Ticks = 0
+	return k
 }

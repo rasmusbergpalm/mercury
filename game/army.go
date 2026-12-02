@@ -42,9 +42,8 @@ var armyGoodScale = map[string]float64{"bread": 1.5, "clothes": 4}
 
 const armyEquipmentScale = 10.0
 
-// Doctrines, from the Napoleonic corps of 1820 to combined arms (set up
-// with the economy, setUpEconomy).
-var Doctrines []Doctrine
+// Doctrines, from the Napoleonic corps of 1820 to combined arms.
+var Doctrines = makeDoctrines()
 
 func makeDoctrines() []Doctrine {
 	return []Doctrine{
@@ -506,7 +505,7 @@ func (w *World) shortestPaths(from int, ok func(r *Region) bool) ([]float64, []i
 			continue // a stale entry
 		}
 		done[u] = true
-		for _, x := range w.World.Adjacent(u) {
+		for _, x := range w.Economy.Adjacent(u) {
 			v, hop := x[0], w.Links[x[1]].Hop
 			if !done[v] && ok(w.Regions[v]) && dist[u]+hop < dist[v] {
 				dist[v], prev[v] = dist[u]+hop, u
@@ -899,7 +898,7 @@ func (w *World) supplySources(n *Nation, g GoodID, dist []float64, perHop float6
 	} else {
 		makes := func(r *Region) bool {
 			for _, f := range r.Firms {
-				if f.Output == g && f.Enabled {
+				if f.Good() == g && f.Enabled {
 					return true
 				}
 			}
@@ -1317,7 +1316,7 @@ func (w *World) march(a *Army) {
 }
 
 func (w *World) hopBetween(a, b int) float64 {
-	for _, x := range w.World.Adjacent(a) {
+	for _, x := range w.Economy.Adjacent(a) {
 		if x[0] == b {
 			return w.Links[x[1]].Hop
 		}

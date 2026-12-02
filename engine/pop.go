@@ -36,12 +36,13 @@ type Pop struct {
 	Want float64
 
 	perPerson []float64 // scratch
+	cat       *Catalog  // its economy's
 }
 
-// NewPop makes a pop.
-func NewPop(size, cash float64) *Pop {
-	return &Pop{Size: size, Cash: cash, Consumed: make([]float64, NumGoods),
-		perPerson: make([]float64, NumGoods)}
+// NewPop makes a pop of workers, of size people with cash, who buy a
+// catalog's goods for its needs.
+func NewPop(c *Catalog, size, cash float64) *Pop {
+	return &Pop{Size: size, Cash: cash, cat: c, Consumed: make([]float64, c.NumGoods), perPerson: make([]float64, c.NumGoods)}
 }
 
 // Employed is the labor the pop supplies this tick.
@@ -57,7 +58,7 @@ func (p *Pop) Employed() float64 {
 // share of DefaultSpendShare of the pop's cash (see Demand).
 func (p *Pop) Demand(prices []float64, out []float64) {
 	var d demandPlan
-	d.prepare(prices)
+	d.prepare(p.cat.Needs, prices)
 	p.demand(&d, DefaultSpendShare, out)
 }
 
@@ -85,5 +86,5 @@ func (p *Pop) Utility() float64 {
 	for i, q := range p.Consumed {
 		p.perPerson[i] = q / p.Size
 	}
-	return Utility(p.perPerson)
+	return p.cat.Utility(p.perPerson)
 }

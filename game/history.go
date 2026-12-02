@@ -261,7 +261,7 @@ func (w *World) record() {
 }
 
 // linkNationGDP links each nation's real GDP for the month (see
-// engine.World.LinkGDP).
+// engine.Economy.LinkGDP).
 func (w *World) linkNationGDP() {
 	levels := make([]float64, len(w.Nations))
 	for i, n := range w.Nations {

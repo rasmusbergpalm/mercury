@@ -96,34 +96,37 @@ var (
 // Source is Cinder, the system with the aether wells.
 const Source = 0
 
-// Recipes is the recipe book (recipes.json), read by Load.
-var Recipes *jsondata.Book
+// Catalog is the economy's goods, composites and needs (goods.json,
+// needs.json), and Recipes its recipe book (recipes.json), which names
+// them.
+var (
+	Catalog = must(jsondata.ReadCatalog(Data))
+	Recipes = must(jsondata.ReadRecipes(Data, "recipes.json", Catalog))
+)
 
-// Load makes the economy this one: its goods and needs in the engine
-// (engine.SetEconomy), and its recipe book (Recipes).
-func Load() error {
-	b, err := jsondata.Load(Data)
+// must is a value read from the data files built into the package, which
+// read.
+func must[T any](v T, err error) T {
 	if err != nil {
-		return err
+		panic(fmt.Sprintf("starlanes: %v", err))
 	}
-	Recipes = b
-	return nil
+	return v
 }
 
-// Build builds the systems and lanes, at the normal cost of transport, with
-// owners investing and people free to move. Load the data first.
-func Build() (*engine.World, error) {
+// Build makes the economy: the systems and lanes, at the normal cost of
+// transport, with owners investing and people free to move.
+func Build() (*engine.Economy, error) {
 	regions := make([]*engine.Region, len(Systems))
 	for i, s := range Systems {
 		firms, err := systemFirms(s.Kind)
 		if err != nil {
 			return nil, err
 		}
-		if regions[i], err = engine.NewRegion(s.Name, firms, s.People); err != nil {
+		if regions[i], err = engine.NewRegion(Catalog, s.Name, firms, s.People); err != nil {
 			return nil, err
 		}
 	}
-	w, err := engine.NewWorld(1, regions, Lanes)
+	w, err := engine.NewEconomy(regions, Lanes, 1)
 	if err != nil {
 		return nil, err
 	}
@@ -133,9 +136,9 @@ func Build() (*engine.World, error) {
 
 // Riot sets the productivity of Cinder's aether wells to mult of what it
 // was (riots: 0.15 is 85% less; 1 when they end).
-func Riot(w *engine.World, mult float64) {
+func Riot(w *engine.Economy, mult float64) {
 	for _, f := range w.Regions[Source].Firms {
-		if f.Output == engine.G("aether") {
+		if f.Output == "aether" {
 			f.Mult = mult
 		}
 	}
@@ -166,23 +169,28 @@ func Hops() []int {
 // suits (terrains.json), as productive as it suits them, and every
 // processing firm.
 func systemFirms(kind string) ([]*engine.Firm, error) {
-	if Recipes == nil {
-		return nil, fmt.Errorf("starlanes: Load first")
-	}
 	sites, err := kindSites(kind)
 	if err != nil {
 		return nil, err
 	}
 	var firms []*engine.Firm
 	for _, s := range sites {
-		f, err := Recipes.Firm(s.firm, s.mult)
+		spec, err := Recipes.Spec(s.firm, s.mult)
+		if err != nil {
+			return nil, err
+		}
+		f, err := engine.NewFirm(Catalog, spec)
 		if err != nil {
 			return nil, err
 		}
 		firms = append(firms, f)
 	}
 	for _, rc := range Recipes.Processing {
-		f, err := Recipes.Firm(rc.Firm, 1)
+		spec, err := Recipes.Spec(rc.Firm, 1)
+		if err != nil {
+			return nil, err
+		}
+		f, err := engine.NewFirm(Catalog, spec)
 		if err != nil {
 			return nil, err
 		}

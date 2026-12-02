@@ -99,7 +99,7 @@ func (w *World) Snapshot() (*Snapshot, error) {
 	if w.Spec == nil {
 		return nil, ErrNotAGame
 	}
-	s := &Snapshot{Version: SnapshotVersion, Spec: *w.Spec, Economy: w.World.Snapshot(), Ports: append([]int(nil), w.Ports...)}
+	s := &Snapshot{Version: SnapshotVersion, Spec: *w.Spec, Economy: w.Economy.Snapshot(), Ports: append([]int(nil), w.Ports...)}
 	for _, r := range w.Regions {
 		rs := RegionSnap{Neglect: r.Neglect, Collect: r.Collect, Educated: r.Educated, Healthy: r.Healthy, Loyalties: append([]float64(nil), r.Loyalties...), Infra: r.Infra, Battle: r.Battle, Port: r.Port}
 		for _, sv := range r.Services {
@@ -169,7 +169,7 @@ func Restore(s *Snapshot) (*World, error) {
 		w.Regions[id].Port = true
 		w.openPort(w.Regions[id])
 	}
-	if err := w.World.SetState(s.Economy); err != nil {
+	if err := w.Economy.SetState(s.Economy); err != nil {
 		return nil, err
 	}
 	for _, n := range w.Nations {

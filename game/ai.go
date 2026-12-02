@@ -881,7 +881,7 @@ func (w *World) aiMarchDays(n *Nation, a *Army) []float64 {
 		if !barred[i] || !w.reachable(n, r) {
 			continue
 		}
-		for _, x := range w.World.Adjacent(i) {
+		for _, x := range w.Economy.Adjacent(i) {
 			if v := marchDaysPerHop * (dist[x[0]] + w.Links[x[1]].Hop); v < days[i] {
 				days[i] = v
 			}

@@ -118,21 +118,21 @@ next:
 	return out
 }
 
-// World builds the economy's world on the map (engine.NewWorld): a region
-// for each tile, with its firms (Firms) and a hundred people, and its
-// links, at transportCost. Load the economy first.
-func (m *HexMap) World(transportCost float64) (*engine.World, error) {
+// Economy makes Europe around 1820 on the map (engine.NewEconomy): a
+// region for each tile, with its firms (Firms) and a hundred people, and
+// its links, at transportCost.
+func (m *HexMap) Economy(transportCost float64) (*engine.Economy, error) {
 	regions := make([]*engine.Region, len(m.Names))
 	for i, name := range m.Names {
 		firms, err := Firms(m.Sites[i])
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
-		if regions[i], err = engine.NewRegion(name, firms, 0); err != nil {
+		if regions[i], err = engine.NewRegion(Catalog, name, firms, 0); err != nil {
 			return nil, err
 		}
 	}
-	return engine.NewWorld(transportCost, regions, m.Links)
+	return engine.NewEconomy(regions, m.Links, transportCost)
 }
 
 // Move is what crossing a tile's cell costs: land over land (1, less with

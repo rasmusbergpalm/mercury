@@ -36,7 +36,7 @@ func runBoomtown(o *Out) {
 			r := w.Regions[tile]
 			for d := settle; d < settle+years*days; d++ {
 				if d == settle && boom { // its trades: industry and services
-					windfall(r, 1.5, func(f *Firm) bool { return f.Sector != Primary && f.Output != housing })
+					windfall(r, 1.5, func(f *Firm) bool { return f.Sector != Primary && f.Good() != housing })
 				}
 				w.Step()
 				if (d-settle)%30 != 0 {
@@ -50,11 +50,11 @@ func runBoomtown(o *Out) {
 				out.Construction = append(out.Construction, r.Markets[G("construction")].Price)
 				var houses, lh, lf float64
 				for _, f := range r.Firms {
-					if f.Output == housing {
+					if f.Good() == housing {
 						houses = float64(f.Levels)
 					}
 					if f.Used != nil {
-						if f.Output == housing {
+						if f.Good() == housing {
 							lh += f.Used[land]
 						} else {
 							lf += f.Used[land]

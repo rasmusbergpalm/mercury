@@ -9,29 +9,27 @@ is an example of using the economy, not part of Mercury:
 
 - `engine/`: the economy engine on its own (pops, firms, markets,
   merchants and transport, migration, investment, demography, real GDP).
-  It holds no economy: whoever runs it gives it the goods, composites and
-  needs (`SetEconomy`), and builds the world: regions, each with the firms
-  it is given (`NewFirm`, `NewRegion`), joined by links, each with the
-  transport a hop along it takes (`NewWorld`). A snapshot holds the whole
-  economy, and `Restore` makes the world from it. It knows nothing of
+  It holds no economy and no global state: whoever runs it builds one, a
+  catalog of goods, composites and needs (`NewCatalog`); firms (`NewFirm`,
+  from a `FirmSpec` that names its goods) and regions (`NewRegion`) of a
+  catalog's goods, each working from the moment it is made; and an
+  economy, regions joined by links, each with the transport a hop along it
+  takes (`NewEconomy`). Economies share nothing. A snapshot holds the
+  whole economy, and `Restore` makes it from it. Each file holds one main
+  type and all its methods, and is named for it. It knows nothing of
   nations or of 1820 and never calls out: anything above it sets its
-  levers and reads its accounts (`engine/levers.go`), and runs its tick's
-  steps itself when it must act within a tick.
+  levers and reads its accounts (listed in `engine/doc.go`), and runs its
+  tick's steps itself when it must act within a tick.
 - `examples/europe1820`: Europe from 1820, the example economy: its data
   files in `examples/europe1820/data/` (goods, needs, the recipe book and
-  the terrains), and its hex maps (`NewHexMap` makes a grid of terrain
-  letters into regions and links: each tile the producers its terrain
-  suits and every processing firm, and a coastal tile the coast's fishery
-  and cheap shipping), with an example map and its tiles' names. Recipes,
-  terrains, cells, the coast and the sea are the example's (and the
-  game's), not the engine's. `europe1820.Load()` loads it (the goods and
-  needs into the engine, the recipe book into `europe1820.Recipes`); the
-  engine's tests, the experiments and the game do so. The engine and
-  `europe1820` hold the loaded economy in package variables, so the game
-  loads it first thing in its one `init` (`game/economy.go`) and sets up
-  everything that names a good after it, in `setUpEconomy`: no
-  package-level variable may name a good or copy one of the economy's
-  tables.
+  the terrains), read when the package loads into `europe1820.Catalog`,
+  `europe1820.Recipes` and `europe1820.Terrains`, and its hex maps
+  (`NewHexMap` makes a grid of terrain letters into regions and links:
+  each tile the producers its terrain suits and every processing firm,
+  and a coastal tile the coast's fishery and cheap shipping;
+  `HexMap.Economy` makes the economy on it), with an example map and its
+  tiles' names. Recipes, terrains, cells, the coast and the sea are the
+  example's (and the game's), not the engine's.
 - `game/`: the game on Europe 1820: nations, techs, public services,
   armies, wars, alliances and the computer player; its server
   (`game/server/`, `game/cmd/server/`), web client (`game/web/`) and tools
@@ -44,8 +42,8 @@ is an example of using the economy, not part of Mercury:
   it. After a change to the economy, rerun them all and build the page:
   the build checks the page's sentences against the results.
 - `examples/jsondata`: the example economies' data files (goods, needs and
-  recipe books, JSON) and their reading: `jsondata.Load` puts an economy
-  into use and returns its recipe book, which makes firms.
+  recipe books, JSON) and their reading: `ReadCatalog` makes a catalog,
+  and `ReadRecipes` a recipe book, which makes firms.
 - `examples/starlanes`: another economy on the engine, star systems on a
   graph map, trade fuelled by a single source of aether (the economy
   page's last experiment runs it).

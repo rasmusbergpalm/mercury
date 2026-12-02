@@ -1,7 +1,5 @@
 package experiments
 
-import . "github.com/rasmusbergpalm/mercury/engine"
-
 func init() {
 	register(Experiment{"money", "the quantity theory: double or halve the money, everywhere or in one tile", runMoney})
 }
@@ -69,7 +67,7 @@ func runMoney(o *Out) {
 				v := 0.0
 				for i, r := range w.Regions {
 					for _, f := range r.Firms {
-						v += f.LastOutput * p0[i][f.Output]
+						v += f.LastOutput * p0[i][f.Good()]
 						for g, q := range f.Used {
 							v -= q * p0[i][g]
 						}

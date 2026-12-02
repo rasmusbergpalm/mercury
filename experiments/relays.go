@@ -91,9 +91,9 @@ func runRelays(o *Out) {
 						pop += p / days
 						util += x.Utility() * p / days
 						for _, f := range x.Firms {
-							gdp += f.ValueAdded(x.Markets[f.Output].Price) / days
+							gdp += f.ValueAdded(x.Markets[f.Good()].Price) / days
 							workers += f.Labor / days
-							if f.Output == Transport {
+							if f.Good() == Transport {
 								carriers += f.Labor / days
 							}
 						}
@@ -117,7 +117,7 @@ func runRelays(o *Out) {
 					for _, x := range w.Regions {
 						logs = append(logs, math.Log(x.Markets[g].Price))
 						for _, f := range x.Firms {
-							if f.Output == g {
+							if f.Good() == g {
 								value += f.LastOutput * x.Markets[g].Price
 							}
 						}
@@ -143,7 +143,7 @@ func runRelays(o *Out) {
 
 // everyRoute opens a route for every good from every tile to every other
 // it has none to yet, as long as the cheapest path between them.
-func everyRoute(w *World, cost float64) {
+func everyRoute(w *Economy, cost float64) {
 	dist := cheapestPaths(w)
 	near := map[[2]int]bool{}
 	for _, l := range w.Links {
@@ -167,7 +167,7 @@ func everyRoute(w *World, cost float64) {
 
 // cheapestPaths is the cheapest path between every two tiles, in the
 // lanes' costs of carriage (Link.Hop).
-func cheapestPaths(w *World) [][]float64 {
+func cheapestPaths(w *Economy) [][]float64 {
 	n := len(w.Regions)
 	nb := make([][]Link, n)
 	for _, l := range w.Links {

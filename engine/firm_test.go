@@ -17,13 +17,13 @@ func profit(f *Firm, prices []float64, wage, labor float64, inputs []float64) fl
 	for i, x := range inputs {
 		cost += x * prices[i]
 	}
-	return q*prices[f.Output] - cost
+	return q*prices[f.Good()] - cost
 }
 
 func TestPlanMaximisesProfit(t *testing.T) {
 	prices := testPrices()
 	for _, rc := range processing() {
-		f := NewFirm(rc.Firm, G(rc.Output), rc.TFP, rc.Factors, 1e9)
+		f := newFirm(rc.Firm, rc.Output, rc.TFP, rc.Factors, 1e9)
 		f.Plan(prices, 1.3)
 		inputs := append([]float64(nil), f.PlanQty...)
 		best := profit(f, prices, 1.3, f.PlanLabor, inputs)
@@ -51,7 +51,7 @@ func TestPlanMaximisesProfit(t *testing.T) {
 func TestPlanRespectsCash(t *testing.T) {
 	prices := testPrices()
 	rc := processing()[0]
-	f := NewFirm(rc.Firm, G(rc.Output), rc.TFP, rc.Factors, 1e9)
+	f := newFirm(rc.Firm, rc.Output, rc.TFP, rc.Factors, 1e9)
 	f.Plan(prices, 0.5)
 	full := f.DesiredSpend
 	f.Cash = full / 10
@@ -70,7 +70,7 @@ func TestPlanRespectsCash(t *testing.T) {
 
 func TestProduceNeedsEveryFactor(t *testing.T) {
 	rc := processing()[0] // bakery: labor, grain, fuel
-	f := NewFirm(rc.Firm, G(rc.Output), rc.TFP, rc.Factors, 0)
+	f := newFirm(rc.Firm, rc.Output, rc.TFP, rc.Factors, 0)
 	f.Labor = 5
 	f.Inputs[G("grain")] = 3
 	if q := f.Produce(); q != 0 {
@@ -89,7 +89,7 @@ func TestProduceNeedsEveryFactor(t *testing.T) {
 func TestUnsoldStockCutsOutput(t *testing.T) {
 	prices := testPrices()
 	plan := func(stock float64) (labor, q float64) {
-		f := NewFirm("Bakery", G("bread"), 2, []Factor{Labor(0.3), Input("grain", 0.4), Comp("fuel", 0.1)}, 1e9)
+		f := newFirm("Bakery", "bread", 2, []Factor{Labor(0.3), Input("grain", 0.4), Comp("fuel", 0.1)}, 1e9)
 		f.Inventory = stock
 		f.Plan(prices, 1)
 		g := *f

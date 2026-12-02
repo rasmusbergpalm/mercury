@@ -63,7 +63,7 @@ func runMonopoly(o *Out) {
 				r := w.Regions[tile]
 				var brewery *Firm
 				for _, f := range r.Firms {
-					if f.Output == beer {
+					if f.Good() == beer {
 						brewery = f
 					}
 				}

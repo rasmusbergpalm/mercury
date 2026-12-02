@@ -13,7 +13,7 @@ func relDiff(a, b float64) float64 {
 	return math.Abs(a-b) / math.Max(math.Max(math.Abs(a), math.Abs(b)), 1e-6)
 }
 
-// newTestWorld is the economy's world (engine.NewWorld) on DefaultMap as
+// newTestWorld is the economy (engine.NewEconomy) on DefaultMap as
 // a game without nations.
 func newTestWorld(t *testing.T, cost float64) *World {
 	t.Helper()
@@ -30,7 +30,7 @@ func worldOn(cost float64, rows []string) (*World, error) {
 	if err != nil {
 		return nil, err
 	}
-	e, err := m.World(cost)
+	e, err := m.Economy(cost)
 	if err != nil {
 		return nil, err
 	}

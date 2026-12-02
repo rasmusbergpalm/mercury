@@ -88,7 +88,7 @@ func runSweep(o *Out) {
 					}
 					for _, reg := range w.Regions {
 						for _, f := range reg.Firms {
-							r.net[f.Output] += f.LastOutput / TicksPerYear
+							r.net[f.Good()] += f.LastOutput / TicksPerYear
 							for g, q := range f.Used {
 								r.net[g] -= q / TicksPerYear
 							}
@@ -106,7 +106,7 @@ func runSweep(o *Out) {
 				for _, reg := range w.Regions {
 					for _, f := range reg.Firms {
 						lt += f.Labor
-						if f.Output == Transport {
+						if f.Good() == Transport {
 							tj += f.Labor
 						}
 					}
@@ -163,7 +163,7 @@ func indexOf(xs []float64, x float64) int {
 // it: elsewhere its price means nothing); the median over the goods traded
 // in two tiles or more, so that one good's wild price in an empty market
 // doesn't swamp the rest.
-func priceGap(w *World) float64 {
+func priceGap(w *Economy) float64 {
 	var gaps []float64
 	for _, g := range Tradable {
 		lo, hi, n := math.Inf(1), 0.0, 0
@@ -190,13 +190,13 @@ func priceGap(w *World) float64 {
 // writeSweepMap writes the x1 run's map: each tile's place, terrain and
 // average price of every good over the last 30 days (map-prices.csv), and
 // every route's average daily shipment (map-flows.csv).
-func writeSweepMap(dir string, w *World, price [][]float64, flow map[*Trader]float64) {
+func writeSweepMap(dir string, w *Economy, price [][]float64, flow map[*Trader]float64) {
 	var b strings.Builder
 	b.WriteString("tile,name,row,col,terrain,coastal,good,price,active,made\n")
 	for i, r := range w.Regions {
 		made := make([]float64, NumGoods)
 		for _, f := range r.Firms {
-			made[f.Output] += f.LastOutput
+			made[f.Good()] += f.LastOutput
 		}
 		for g := range Goods {
 			m := r.Markets[g]

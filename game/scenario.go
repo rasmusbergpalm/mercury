@@ -74,7 +74,7 @@ func baseGameWorld(spec GameSpec) (*World, error) {
 	if err != nil {
 		return nil, err
 	}
-	e, err := m.World(spec.TransportCost)
+	e, err := m.Economy(spec.TransportCost)
 	if err != nil {
 		return nil, err
 	}

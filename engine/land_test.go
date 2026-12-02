@@ -7,7 +7,7 @@ import (
 )
 
 // landTile is a lone plains tile, its markets settled.
-func landTile(t *testing.T) (*World, *Region, *Firm) {
+func landTile(t *testing.T) (*Economy, *Region, *Firm) {
 	t.Helper()
 	w := worldOf(t, []string{"plains"}, nil)
 	for range 2 * 365 {

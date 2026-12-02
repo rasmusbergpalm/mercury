@@ -57,8 +57,8 @@ func TestSnapshotRestoresIndependentWorlds(t *testing.T) {
 	a, _ := Restore(s)
 	b, _ := Restore(s)
 	done := make(chan bool)
-	for _, x := range []*World{a, b} {
-		go func(x *World) {
+	for _, x := range []*Economy{a, b} {
+		go func(x *Economy) {
 			for d := 0; d < 200; d++ {
 				x.Step()
 			}
@@ -88,13 +88,16 @@ func TestSnapshotHoldsWhatWasAdded(t *testing.T) {
 	sea := NewTrader(G("grain"), a, b, 3, 1)
 	sea.FixedDistance = true
 	w.AddTraders([]*Trader{sea})
-	mine := NewFirm("Gold mine", G("tools"), 0.5, []Factor{Labor(0.5)}, 10)
-	mine.Methods = append(mine.Methods, NewMethod("Deep gold mine", 0.8, []Factor{Labor(0.4), Input("coal", 0.2)}))
-	mine.Methods[1].Enabled = false
-	b.Firms = append(b.Firms, mine)
-	buyer := NewBuyer()
-	buyer.Bid[G("bread")] = 5
-	a.Buyers = append(a.Buyers, buyer)
+	mine, err := NewFirm(cat, FirmSpec{Name: "Gold mine", Output: "tools", Cash: 10, Methods: []MethodSpec{
+		{TFP: 0.5, Factors: []Factor{Labor(0.5)}},
+		{Name: "Deep gold mine", TFP: 0.8, Factors: []Factor{Labor(0.4), Input("coal", 0.2)}, StartsOff: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.AddFirm(mine); err != nil {
+		t.Fatal(err)
+	}
+	a.NewBuyer().Bid[G("bread")] = 5
 	for d := 0; d < 100; d++ {
 		w.Step()
 	}

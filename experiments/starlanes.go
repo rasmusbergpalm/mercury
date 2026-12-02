@@ -2,7 +2,6 @@ package experiments
 
 import (
 	. "github.com/rasmusbergpalm/mercury/engine"
-	"github.com/rasmusbergpalm/mercury/examples/europe1820"
 	"github.com/rasmusbergpalm/mercury/examples/starlanes"
 )
 
@@ -23,14 +22,6 @@ func init() {
 // lane's trade (what is shipped along it, both ways, valued at the
 // origins' prices before the riots); Cinder's aether output.
 func runStarlanes(o *Out) {
-	if err := starlanes.Load(); err != nil {
-		panic(err)
-	}
-	defer func() {
-		if err := europe1820.Load(); err != nil {
-			panic(err)
-		}
-	}()
 	const year = starlanes.TicksPerYear
 	const (
 		riotFrom = 1 * year // ticks after the map settles
@@ -47,7 +38,7 @@ func runStarlanes(o *Out) {
 	}
 	w.Starvation = true // from now on, people short of food or water starve
 	settled := w.Snapshot()
-	aether := G("aether")
+	aether := w.G("aether")
 	type series struct {
 		Aether, Freight, People, Living [][]float64 // [system][month]
 		GDP                             [][]float64 // real GDP a day, [system][month]
@@ -83,7 +74,7 @@ func runStarlanes(o *Out) {
 		}
 		var wells *Firm
 		for _, f := range w.Regions[starlanes.Source].Firms {
-			if f.Output == aether {
+			if f.Good() == aether {
 				wells = f
 			}
 		}
@@ -99,7 +90,7 @@ func runStarlanes(o *Out) {
 			perMonth[m]++
 			for i, r := range w.Regions {
 				s.Aether[i][m] += r.Markets[aether].Price
-				s.Freight[i][m] += r.Markets[Transport].Price
+				s.Freight[i][m] += r.Markets[w.Transport].Price
 				s.People[i][m] += r.Population()
 				s.Living[i][m] += r.Utility()
 			}
@@ -110,7 +101,7 @@ func runStarlanes(o *Out) {
 			for i, r := range w.Regions {
 				net := 0.0
 				for _, f := range r.Firms {
-					net += f.LastOutput * base[i][f.Output]
+					net += f.LastOutput * base[i][f.Good()]
 					for g, q := range f.Used {
 						net -= q * base[i][g]
 					}

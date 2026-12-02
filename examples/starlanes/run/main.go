@@ -42,9 +42,6 @@ func main() {
 // run builds the economy, runs it for years, then has riots on Cinder for
 // riot years, and returns the last year's averages before and during them.
 func run(years, riot int) (before, during []system, err error) {
-	if err := starlanes.Load(); err != nil {
-		return nil, nil, err
-	}
 	w, err := starlanes.Build()
 	if err != nil {
 		return nil, nil, err
@@ -57,8 +54,8 @@ func run(years, riot int) (before, during []system, err error) {
 }
 
 // observe runs the world for years and averages the last of them.
-func observe(w *engine.World, years int) []system {
-	aether, freight := engine.G("aether"), engine.Transport
+func observe(w *engine.Economy, years int) []system {
+	aether, freight := w.G("aether"), w.Transport
 	hops := starlanes.Hops()
 	out := make([]system, len(w.Regions))
 	days := starlanes.TicksPerYear

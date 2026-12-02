@@ -37,21 +37,16 @@ package main
 import (
 	"fmt"
 
-	"github.com/rasmusbergpalm/mercury/engine"
 	"github.com/rasmusbergpalm/mercury/examples/europe1820"
 )
 
 func main() {
-	// the economy: Europe around 1820
-	if err := europe1820.Load(); err != nil {
-		panic(err)
-	}
-	// on its 6×6 example hex map, transport at its normal cost
+	// Europe around 1820 on its 6×6 example hex map, transport at its normal cost
 	m, err := europe1820.NewHexMap(europe1820.Map, europe1820.Names)
 	if err != nil {
 		panic(err)
 	}
-	w, err := m.World(1)
+	w, err := m.Economy(1)
 	if err != nil {
 		panic(err)
 	}
@@ -59,7 +54,7 @@ func main() {
 	for tick := 0; tick < 2*365; tick++ { // two years: europe1820's tick is a day
 		w.Step()
 	}
-	bread := engine.G("bread")
+	bread := w.G("bread")
 	for _, r := range w.Regions {
 		fmt.Printf("%s: bread £%.2f, wage £%.2f, %.0f people\n",
 			r.Name, r.Markets[bread].Price, r.Wage, r.Population())
@@ -124,27 +119,34 @@ Each tick, on every tile:
 ### The economy is data; 1820 is an example
 
 The engine doesn't fix what is made or where, and holds no economy of its
-own. Whoever runs it gives it one, `engine.SetEconomy(engine.Economy{...})`:
-the goods (with their bulk, spoilage and wear), the composites firms may
-use (substitutable inputs: fuel = wood or coal), and the needs every pop
-has (in tiers, each with its goods, elasticity, weight and requirement).
+own: whoever runs it builds one.
 
-The world is regions, each with its firms, joined by links, and whoever
-runs the economy builds it too:
+- `engine.NewCatalog` makes a catalog of what an economy trades and
+  wants: its goods (with their bulk, spoilage and wear), the composites
+  firms may use (substitutable inputs: fuel = wood or coal), and the needs
+  every pop has (in tiers, each with its goods, elasticity, weight and
+  requirement);
+- `engine.NewFirm` makes a firm of a catalog's goods from a `FirmSpec`:
+  its name, the good it makes, and its methods (productivity, factors and
+  capital, goods and composites by name; the later methods start switched
+  off until invented). It plans and produces on its own;
+- `engine.NewRegion` makes a region of a catalog's goods: a market for
+  each, its firms and its people (workers and a few owners). Its markets
+  clear on their own;
+- `engine.NewEconomy` joins regions of one catalog by links, each with
+  its length: the transport a unit of bulk takes along it, and the
+  merchants' routes along them. A link's cost of a hop is a lever
+  (`Link.Hop`: a canal, faster ships).
 
-- `engine.NewFirm` makes a firm from its name, output, productivity and
-  factors, and `engine.NewMethod` the later ways it may make its good;
-- `engine.NewRegion` makes a region from its name, its firms and its
-  people (workers and a few owners);
-- `engine.NewWorld` joins the regions by links, each with its length: the
-  transport a unit of bulk takes along it. A link's cost of a hop is a
-  lever (`Link.Hop`: a canal, faster ships).
+Every object works from the moment it is made, and needs only the catalog
+it is made of, so a firm or a region can be tested on its own with a
+catalog of a few goods.
 
 Regions and links can be anything: the cells of a hex grid, market towns
 and the tracks between them, ports and their sea routes, star systems.
-A snapshot
-(`World.Snapshot`) holds the whole economy, its firms and routes among it,
-and `engine.Restore` makes the world from it.
+Economies share nothing, so any number run side by side. A snapshot
+(`Economy.Snapshot`) holds the whole economy, its catalog, firms and
+routes among it, and `engine.Restore` makes the economy from it.
 
 The example economies describe themselves in data files, read by
 [`examples/jsondata`](examples/jsondata), each starting with a note on what
@@ -164,8 +166,9 @@ regions and links. A tile has the land-bound producers its terrain suits
 (`terrains.json`: plains suit farms, mountains mines) and every
 processing firm. A tile on the sea also has the coast's fishery, and
 ships make the links past it cheaper. There is an example map
-(`europe1820.Map`, 36 tiles) and its tiles' names. `europe1820.Load()`
-makes it the economy in use.
+(`europe1820.Map`, 36 tiles) and its tiles' names. `europe1820.Catalog`
+and `europe1820.Recipes` are its catalog and recipe book, and
+`HexMap.Economy` makes its economy on a map.
 
 ### Another economy: star lanes
 
@@ -201,7 +204,7 @@ The economy knows nothing of states, and never calls out. Anything outside
 it, such as a model of policy or the game below, acts on it in three
 ways. It sets plain levers, it reads the accounts where what the economy
 collects piles up, and, if it needs to act during a tick, it runs the
-tick's steps itself. [`engine/levers.go`](engine/levers.go) lists them
+tick's steps itself. [`engine/doc.go`](engine/doc.go) lists them
 all:
 
 | Where | Levers | Accounts |
@@ -219,7 +222,7 @@ A customs border down the middle of the map takes a few lines (from
 `Example_tariff` in [`engine/example_test.go`](engine/example_test.go)):
 
 ```go
-west := func(r *engine.Region) bool { return r.Col < 3 }
+west := func(r *engine.Region) bool { return m.Cells[r.ID][1] < 3 } // m: the hex map
 for _, t := range w.Traders {
 	if west(t.Origin) != west(t.Dest) {
 		t.Tariff = 0.3 // a 30% duty on everything that crosses

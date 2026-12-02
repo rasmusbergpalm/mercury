@@ -261,7 +261,7 @@ func runCentury(t *testing.T, seed int64, years int, path string) {
 		for _, r := range w.Regions {
 			for _, f := range r.Firms {
 				k += f.CapitalValue(r.Prices())
-				if f.Output == housing {
+				if f.Good() == housing {
 					kHouses += f.CapitalValue(r.Prices())
 				}
 				for i, m := range f.Methods {
@@ -271,12 +271,12 @@ func runCentury(t *testing.T, seed int64, years int, path string) {
 						}
 					}
 				}
-				if f.Output == Construction {
+				if f.Good() == Construction {
 					constrJobs += f.Labor
 				}
 				levels += float64(f.Levels)
 				sector := f.Sector
-				if sector == Primary && mined()[f.Output] {
+				if sector == Primary && mined()[f.Good()] {
 					sector = Industry // mining is industry in the historical series (Kuznets, Maddison)
 				}
 				labor[sector] += f.Labor
@@ -303,7 +303,7 @@ func runCentury(t *testing.T, seed int64, years int, path string) {
 		transportJobs, infra := 0.0, 0.0
 		for _, r := range w.Regions {
 			for _, f := range r.Firms {
-				if f.Output == Transport {
+				if f.Good() == Transport {
 					transportJobs += f.Labor
 				}
 			}
@@ -364,7 +364,7 @@ func runCentury(t *testing.T, seed int64, years int, path string) {
 			for _, r := range w.Regions {
 				for _, f := range r.Firms {
 					if f.Name == name && f.Enabled && f.LastOutput > 0 {
-						rev += f.LastOutput * r.Markets[f.Output].Price
+						rev += f.LastOutput * r.Markets[f.Good()].Price
 						lv += float64(f.Levels)
 					}
 				}

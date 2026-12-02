@@ -472,7 +472,7 @@ func (h *healthWatch) checks(l healthLimits) []healthCheck {
 			if perDay > 0 {
 				days = fmt.Sprintf("%.0f days of output", h.maxStock[i][j]/perDay)
 			}
-			what := fmt.Sprintf("%s in %s: %.0f %s at most, %s", f.Name, r.Name, h.maxStock[i][j], Goods[f.Output].Name, days)
+			what := fmt.Sprintf("%s in %s: %.0f %s at most, %s", f.Name, r.Name, h.maxStock[i][j], Goods[f.Good()].Name, days)
 			if grew := h.maxStock[i][j] - h.startStock[i][j] - stockDays*perDay; grew > piled {
 				piled, piledName = grew, what
 			}

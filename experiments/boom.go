@@ -99,7 +99,7 @@ func runBoom(o *Out) {
 						}
 					}
 					for _, f := range r.Firms {
-						if f.Output == Transport {
+						if f.Good() == Transport {
 							made += f.LastOutput
 							carters += f.Labor
 						}

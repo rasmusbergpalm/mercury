@@ -63,7 +63,7 @@ func runCorridor(o *Out) {
 
 // explainerCorridor makes every hop cost 1 (no cheap shipping along the
 // coast), and the hops along route (a list of neighbouring tiles) a tenth.
-func explainerCorridor(w *World, route []int) {
+func explainerCorridor(w *Economy, route []int) {
 	on := map[[2]int]bool{}
 	for i := 0; i+1 < len(route); i++ {
 		on[[2]int{route[i], route[i+1]}], on[[2]int{route[i+1], route[i]}] = true, true
@@ -85,7 +85,7 @@ func explainerCorridor(w *World, route []int) {
 // explainerDiagonal is a route from the map's top-left corner to its
 // bottom-right: each step goes to the neighbour nearest the far corner,
 // and of those, to the one nearest the straight line between the corners.
-func explainerDiagonal(w *World) []int {
+func explainerDiagonal(w *Economy) []int {
 	cube := func(r *Region) [3]int {
 		row, col := rowOf(r), colOf(r)
 		x := col - (row-(row&1))/2

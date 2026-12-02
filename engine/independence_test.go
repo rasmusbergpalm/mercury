@@ -10,9 +10,9 @@ import (
 
 // The engine stands on its own: nothing in it may import the game built
 // on it or an example economy, or speak of the game's nations and armies.
-// A game rule that changes the economy goes through the levers (levers.go);
+// A game rule that changes the economy goes through the levers (see the package doc);
 // an economy's goods, needs and firms are what its maker gives the engine
-// (SetEconomy, NewFirm, NewRegion).
+// (NewCatalog, NewFirm, NewRegion, NewEconomy).
 func TestEngineKnowsNothingOfTheGame(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {

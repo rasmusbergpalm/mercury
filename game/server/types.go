@@ -612,7 +612,7 @@ func regionDetail(w *game.World, i int) RegionDetail {
 		}
 	}
 	for _, f := range r.Firms {
-		fs := FirmState{f.Name, int(f.Output), f.Labor, f.LastOutput, f.Inventory, f.Cash,
+		fs := FirmState{f.Name, int(f.Good()), f.Labor, f.LastOutput, f.Inventory, f.Cash,
 			f.Levels, f.MaxLevels, f.ProfitEMA, nil, f.Enabled, game.FirmTech[f.Name], f.Sector.String(), game.FirmBonuses(r, f), 0, 0, 0, nil, ""}
 		fs.Wanted = f.PlanLabor
 		if best, _ := f.BestMethod(r.Prices(), r.Wage); best >= 0 {
@@ -621,10 +621,10 @@ func regionDetail(w *game.World, i int) RegionDetail {
 			fs.Level = stocks(f.Methods[0].Capital)
 		}
 		if !f.AtCap() {
-			fs.LevelGain = f.LastOutput * r.Markets[f.Output].Price * (f.NextLevelMult() - 1)
+			fs.LevelGain = f.LastOutput * r.Markets[f.Good()].Price * (f.NextLevelMult() - 1)
 		}
 		if f.Labor > 1e-9 {
-			fs.PerWorker = f.ValueAdded(r.Markets[f.Output].Price)/f.Labor - r.Wage
+			fs.PerWorker = f.ValueAdded(r.Markets[f.Good()].Price)/f.Labor - r.Wage
 		}
 		if e := f.Expansion; e != nil {
 			fs.Expansion = &Expansion{Progress: e.Progress(), Public: e.External, Need: stocks(e.Need), Method: f.Methods[e.Method].Name}

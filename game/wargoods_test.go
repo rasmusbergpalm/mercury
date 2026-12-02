@@ -73,7 +73,7 @@ func TestNoMarketForGoodsNobodyCanMake(t *testing.T) {
 	var driller *Nation
 	for _, r := range w.Regions {
 		for _, f := range r.Firms {
-			if f.Output == oil && r.Nation != nil {
+			if f.Good() == oil && r.Nation != nil {
 				driller = r.Nation
 			}
 		}

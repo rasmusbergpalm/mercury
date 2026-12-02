@@ -86,7 +86,7 @@ func runBrexit(o *Out) {
 					people += pop
 					living += r.Utility() * pop
 					for _, f := range r.Firms {
-						output += f.LastOutput * p0[i][f.Output]
+						output += f.LastOutput * p0[i][f.Good()]
 						for g, q := range f.Used {
 							output -= q * p0[i][g]
 						}
@@ -161,7 +161,7 @@ func mfnTariff(g GoodID) float64 {
 
 // rebateDuties hands the duties the tiles in collected today back to their
 // people, by head (the economy has no transfers: they are written in).
-func rebateDuties(w *World, in func(r *Region) bool) {
+func rebateDuties(w *Economy, in func(r *Region) bool) {
 	pool, people := 0.0, 0.0
 	for _, r := range w.Regions {
 		if in(r) {

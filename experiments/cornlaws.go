@@ -114,7 +114,7 @@ func runCornLaws(o *Out) {
 						case f.Name == "Farm" || f.Name == "Potato farm":
 							out.Farm += f.Labor
 							out.FarmProfit += profit
-							if f.Output == grain {
+							if f.Good() == grain {
 								out.GrainMade += f.LastOutput
 							}
 						case f.Sector == Primary:

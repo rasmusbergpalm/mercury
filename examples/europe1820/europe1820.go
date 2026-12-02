@@ -1,14 +1,12 @@
 // Package europe1820 is an economy for the engine: Europe around 1820, its
-// goods and needs (for the engine), its recipe book (Recipes) and its maps
-// as data files: hex grids of terrains (plains, forest, hills, mountains,
-// tropics, steppe, desert, tundra, and the coast; terrains.json), each the
-// sites of the land-bound producers it suits, which NewHexMap makes into
-// the engine's regions and links, with a small example and the names of
-// its tiles. A tile has the producers its sites suit and every processing
-// firm. A tick is a day, from 1820. The strategy game in game/ is played
-// on it.
-//
-// Load makes it the economy in use.
+// goods, composites and needs (Catalog), its recipe book (Recipes) and its
+// maps, read from its data files: hex grids of terrains (plains, forest,
+// hills, mountains, tropics, steppe, desert, tundra, and the coast;
+// terrains.json), each the sites of the land-bound producers it suits,
+// which NewHexMap makes into an economy's regions and links
+// (HexMap.Economy), with a small example and the names of its tiles. A
+// tile has the producers its sites suit and every processing firm. A tick
+// is a day, from 1820. The strategy game in game/ is played on it.
 package europe1820
 
 import (
@@ -40,19 +38,21 @@ const (
 	StartYear    = 1820
 )
 
-// Recipes is the recipe book (recipes.json), read by Load.
-var Recipes *jsondata.Book
+// Catalog is the economy's goods, composites and needs (goods.json,
+// needs.json), and Recipes its recipe book (recipes.json), which names
+// them.
+var (
+	Catalog = must(jsondata.ReadCatalog(Data))
+	Recipes = must(jsondata.ReadRecipes(Data, "recipes.json", Catalog))
+)
 
-// Load makes Europe around 1820 the economy in use: its goods and needs in
-// the engine (engine.SetEconomy), and its recipe book (Recipes), which
-// names them.
-func Load() error {
-	b, err := jsondata.Load(Data)
+// must is a value read from the data files built into the package, which
+// read.
+func must[T any](v T, err error) T {
 	if err != nil {
-		return err
+		panic(fmt.Sprintf("europe1820: %v", err))
 	}
-	Recipes = b
-	return nil
+	return v
 }
 
 // Site is a land-bound producer a tile may have: the firm, and how well
@@ -67,22 +67,27 @@ type Site struct {
 // Firms are a tile's firms: a land-bound producer for each of its sites,
 // in their order, and every processing firm, from the recipe book.
 func Firms(sites []Site) ([]*engine.Firm, error) {
-	if Recipes == nil {
-		return nil, fmt.Errorf("europe1820: Load first")
-	}
 	var firms []*engine.Firm
 	for _, s := range sites {
 		if Recipes.Recipe(s.Firm) == nil || Recipes.Recipe(s.Firm).Sector != engine.Primary {
 			return nil, fmt.Errorf("site %q: no land-bound producer of that name", s.Firm)
 		}
-		f, err := Recipes.Firm(s.Firm, s.Mult)
+		spec, err := Recipes.Spec(s.Firm, s.Mult)
+		if err != nil {
+			return nil, err
+		}
+		f, err := engine.NewFirm(Catalog, spec)
 		if err != nil {
 			return nil, err
 		}
 		firms = append(firms, f)
 	}
 	for _, rc := range Recipes.Processing {
-		f, err := Recipes.Firm(rc.Firm, 1)
+		spec, err := Recipes.Spec(rc.Firm, 1)
+		if err != nil {
+			return nil, err
+		}
+		f, err := engine.NewFirm(Catalog, spec)
 		if err != nil {
 			return nil, err
 		}

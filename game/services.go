@@ -114,8 +114,7 @@ func (s *PublicService) Staff() float64 { return s.employer.Hired }
 
 // newService makes a tile's service of a kind, hiring in r's labour market.
 func newService(r *Region, k Public) *PublicService {
-	s := &PublicService{Kind: k, Levels: services[k].Start, Funded: services[k].Start, MaxLevels: serviceMaxLevels, employer: engine.NewBuyer()}
-	r.Buyers = append(r.Buyers, s.employer)
+	s := &PublicService{Kind: k, Levels: services[k].Start, Funded: services[k].Start, MaxLevels: serviceMaxLevels, employer: r.NewBuyer()}
 	return s
 }
 

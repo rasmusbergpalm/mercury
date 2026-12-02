@@ -105,9 +105,9 @@ type Out struct {
 // quarter of it compressed): a day a line, five years would take some
 // 450 MB, so record every month or so unless the days matter. The
 // returned close must be called once the run is done.
-func (o *Out) Recorder(run string) (record func(w *World), close func()) {
+func (o *Out) Recorder(run string) (record func(w *Economy), close func()) {
 	if o.Every <= 0 {
-		return func(*World) {}, func() {}
+		return func(*Economy) {}, func() {}
 	}
 	dir := filepath.Join(o.Dir, "records")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -119,7 +119,7 @@ func (o *Out) Recorder(run string) (record func(w *World), close func()) {
 	}
 	z := gzip.NewWriter(f)
 	enc := json.NewEncoder(z)
-	record = func(w *World) {
+	record = func(w *Economy) {
 		if w.Tick%o.Every == 0 {
 			if err := enc.Encode(w.Snapshot()); err != nil {
 				panic(err)
@@ -166,18 +166,23 @@ func colOf(r *Region) int        { return theMap.Cells[r.ID][1] }
 func terrainOf(r *Region) string { return theMap.Terrain[r.ID] }
 func coastalOf(r *Region) bool   { return theMap.Coastal[r.ID] }
 
-// The experiments load Europe around 1820 (starlanes loads its own economy
-// and loads this one back after).
-func init() {
-	if err := europe1820.Load(); err != nil {
-		panic(err)
-	}
-}
+// Europe 1820's catalog, and the names from it the experiments use (all
+// but starlanes, which runs an economy of its own).
+var (
+	cat        = europe1820.Catalog
+	G          = cat.G
+	Goods      = cat.Goods
+	NumGoods   = cat.NumGoods
+	Tradable   = cat.Tradable
+	Transport  = cat.Transport
+	Needs      = cat.Needs
+	Composites = cat.Composites
+)
 
 // worldAt is the full world on the map at a transport cost, with owners
 // investing and people free to move, and no population growth.
-func worldAt(cost float64) *World {
-	w, err := theMap.World(cost)
+func worldAt(cost float64) *Economy {
+	w, err := theMap.Economy(cost)
 	if err != nil {
 		panic(err)
 	}
@@ -186,7 +191,7 @@ func worldAt(cost float64) *World {
 }
 
 // world is the map at the normal cost of transport.
-func world() *World { return worldAt(1) }
+func world() *Economy { return worldAt(1) }
 
 var (
 	settledMu    sync.Mutex
@@ -195,11 +200,11 @@ var (
 )
 
 // settled is a copy of the map settled for Settle years.
-func settled() *World { return settledAt(1) }
+func settled() *Economy { return settledAt(1) }
 
 // settledAt is a copy of the map at a cost of transport, settled for Settle
 // years (computed once for each cost).
-func settledAt(cost float64) *World {
+func settledAt(cost float64) *Economy {
 	settledMu.Lock()
 	once := settledOnces[cost]
 	if once == nil {
@@ -274,7 +279,7 @@ func basics() []GoodID {
 }
 
 // hopsFrom is every tile's distance in hops from tile.
-func hopsFrom(w *World, tile int) []int {
+func hopsFrom(w *Economy, tile int) []int {
 	dist := make([]int, len(w.Regions))
 	for i := range dist {
 		dist[i] = -1

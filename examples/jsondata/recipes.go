@@ -54,9 +54,9 @@ type Book struct {
 }
 
 // ReadRecipes reads a recipe book (recipes.json; its "about" says what its
-// fields mean). Read it after the economy is in use (engine.SetEconomy):
-// its recipes name its goods.
-func ReadRecipes(fsys fs.FS, name string) (b *Book, err error) {
+// fields mean) for an economy of a catalog's goods and composites, which
+// its recipes name.
+func ReadRecipes(fsys fs.FS, name string, c *engine.Catalog) (b *Book, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			b, err = nil, fmt.Errorf("%s: %v", name, r)
@@ -75,15 +75,15 @@ func ReadRecipes(fsys fs.FS, name string) (b *Book, err error) {
 	}
 	b = &Book{Deposit: f.Deposit}
 	for _, d := range f.Raw {
-		rc := d.recipe()
+		rc := d.recipe(c)
 		rc.Sector = engine.Primary
 		b.Raw = append(b.Raw, rc)
 	}
 	for _, d := range f.Processing {
-		b.Processing = append(b.Processing, d.recipe())
+		b.Processing = append(b.Processing, d.recipe(c))
 	}
 	for _, d := range f.Methods {
-		b.Methods = append(b.Methods, Method{d.Base, d.recipe()})
+		b.Methods = append(b.Methods, Method{d.Base, d.recipe(c)})
 	}
 	return b, nil
 }
@@ -100,43 +100,31 @@ func (b *Book) Recipe(firm string) *Recipe {
 	return nil
 }
 
-// Firm makes a firm from its recipe, with its later methods, mult times as
-// productive as the recipes say (a site's: a farm on rich plains).
-func (b *Book) Firm(name string, mult float64) (*engine.Firm, error) {
+// Spec is the firm of a recipe, with its later methods, mult times as
+// productive as the recipes say (a site's: a farm on rich plains), as
+// plain data for engine.NewFirm.
+func (b *Book) Spec(name string, mult float64) (engine.FirmSpec, error) {
 	rc := b.Recipe(name)
 	if rc == nil {
-		return nil, fmt.Errorf("no recipe for %q", name)
+		return engine.FirmSpec{}, fmt.Errorf("no recipe for %q", name)
 	}
-	f := engine.NewFirm(rc.Firm, engine.G(rc.Output), rc.TFP*mult, rc.Factors, 50)
-	if len(rc.Capital) > 0 {
-		f.Methods[0].Capital = rc.Capital
-	}
-	f.Sector, f.Payback = rc.Sector, rc.Payback
-	if rc.Levels > 0 { // built up from the start: a town's houses
-		f.Levels = rc.Levels
-	}
+	f := engine.FirmSpec{Name: rc.Firm, Output: rc.Output, Sector: rc.Sector, Payback: rc.Payback,
+		Fixed: rc.Fixed, Levels: rc.Levels, Cash: 50, StartsOff: rc.StartsOff}
+	f.Methods = append(f.Methods, engine.MethodSpec{TFP: rc.TFP * mult,
+		Factors: append([]engine.Factor(nil), rc.Factors...), Capital: append([]engine.Stock(nil), rc.Capital...)})
 	for _, fc := range rc.Factors {
 		if fc.Kind == engine.DepositFactor {
 			f.Deposit = b.Deposit
 		}
 	}
-	if rc.Fixed { // the tile's land: nothing to build, nothing to wear
-		f.Fixed, f.Sector, f.MaxLevels, f.Methods[0].Capital = true, engine.Primary, f.Levels, nil
+	if rc.Fixed && rc.Sector != engine.Service { // the tile's land
+		f.Sector = engine.Primary
 	}
-	if rc.Sector == engine.Service {
-		f.Sector = engine.Service
-	}
-	f.Enabled = !rc.StartsOff
 	for _, mr := range b.Methods {
-		if mr.Base != rc.Firm {
-			continue
+		if mr.Base == rc.Firm {
+			f.Methods = append(f.Methods, engine.MethodSpec{Name: mr.Firm, TFP: mr.TFP * mult, StartsOff: mr.StartsOff,
+				Factors: append([]engine.Factor(nil), mr.Factors...), Capital: append([]engine.Stock(nil), mr.Capital...)})
 		}
-		m := engine.NewMethod(mr.Firm, mr.TFP*mult, mr.Factors)
-		if len(mr.Capital) > 0 {
-			m.Capital = mr.Capital
-		}
-		m.Enabled = !mr.StartsOff
-		f.Methods = append(f.Methods, m)
 	}
 	return f, nil
 }
@@ -156,20 +144,15 @@ type recipeData struct {
 	Levels       int
 }
 
-func (d recipeData) recipe() Recipe {
+func (d recipeData) recipe(c *engine.Catalog) Recipe {
 	r := Recipe{Firm: d.Firm, Output: d.Output, TFP: d.TFP, Payback: d.Payback, Fixed: d.Fixed, Levels: d.Levels, StartsOff: d.Enabled != nil && !*d.Enabled}
 	if d.Sector == "service" {
 		r.Sector = engine.Service
 	}
-	isComposite := func(name string) bool {
-		for _, c := range engine.Composites {
-			if c.Name == name {
-				return true
-			}
-		}
-		return false
+	isComposite := func(name string) bool { return c.Composite(name) >= 0 }
+	if _, ok := c.Good(d.Output); !ok {
+		panic(fmt.Sprintf("%s makes %q, which is no good", d.Firm, d.Output))
 	}
-	engine.G(d.Output) // (panics on an unknown good)
 	for _, f := range d.Factors {
 		name, _ := f[0].(string)
 		exp, ok := f[1].(float64)
@@ -180,20 +163,26 @@ func (d recipeData) recipe() Recipe {
 		case name == "labor":
 			r.Factors = append(r.Factors, engine.Labor(exp))
 		case name == "deposit": // the firm's own, fixed, not bought
-			r.Factors = append(r.Factors, engine.Factor{Kind: engine.DepositFactor, Exp: exp})
+			r.Factors = append(r.Factors, engine.Deposit(exp))
 		case isComposite(name):
 			r.Factors = append(r.Factors, engine.Comp(name, exp))
 		default:
+			if _, ok := c.Good(name); !ok {
+				panic(fmt.Sprintf("%s: a factor of no good %q", d.Firm, name))
+			}
 			r.Factors = append(r.Factors, engine.Input(name, exp))
 		}
 	}
-	for _, c := range d.Capital {
-		name, _ := c[0].(string)
-		qty, ok := c[1].(float64)
+	for _, x := range d.Capital {
+		name, _ := x[0].(string)
+		qty, ok := x[1].(float64)
 		if !ok {
 			panic(fmt.Sprintf("%s: a capital good's quantity must be a number", d.Firm))
 		}
-		r.Capital = append(r.Capital, engine.Stock{Good: engine.G(name), Qty: qty})
+		if _, ok := c.Good(name); !ok {
+			panic(fmt.Sprintf("%s: capital of no good %q", d.Firm, name))
+		}
+		r.Capital = append(r.Capital, engine.Stock{Name: name, Qty: qty})
 	}
 	return r
 }

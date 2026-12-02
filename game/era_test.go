@@ -1,7 +1,6 @@
 package game
 
 import (
-	"github.com/rasmusbergpalm/mercury/engine"
 	"math"
 	"testing"
 )
@@ -51,7 +50,7 @@ func TestPopulationFollowsFood(t *testing.T) {
 		t.Errorf("starving tile grows %v a year", g)
 	}
 	for _, p := range r.Pops {
-		for _, nd := range engine.Needs {
+		for _, nd := range Catalog.Needs {
 			for _, g := range nd.Goods {
 				p.Consumed[g] = p.Size
 			}

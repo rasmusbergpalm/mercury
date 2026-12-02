@@ -36,7 +36,7 @@ func runDoubling(o *Out) {
 		}
 		base[i] = r.Prices()
 	}
-	level := func(w *World) float64 {
+	level := func(w *Economy) float64 {
 		s := 0.0
 		for i, r := range w.Regions {
 			for g, q := range basket[i] {
@@ -45,7 +45,7 @@ func runDoubling(o *Out) {
 		}
 		return s
 	}
-	perHead := func(w *World, f func(r *Region) float64) float64 {
+	perHead := func(w *Economy, f func(r *Region) float64) float64 {
 		s, n := 0.0, 0.0
 		for _, r := range w.Regions {
 			p := r.Population()
@@ -54,11 +54,11 @@ func runDoubling(o *Out) {
 		}
 		return s / n
 	}
-	output := func(w *World) float64 {
+	output := func(w *Economy) float64 {
 		s := 0.0
 		for i, r := range w.Regions {
 			for _, f := range r.Firms {
-				s += f.LastOutput * base[i][f.Output]
+				s += f.LastOutput * base[i][f.Good()]
 				for g, q := range f.Used {
 					s -= q * base[i][g]
 				}

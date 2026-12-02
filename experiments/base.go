@@ -123,7 +123,7 @@ func runBase(o *Out) {
 			if f.Used == nil || f.Fixed {
 				continue
 			}
-			if f.Output == G("housing") {
+			if f.Good() == G("housing") {
 				tr.LandHouses += f.Used[G("land")]
 			} else {
 				tr.LandOther += f.Used[G("land")]
@@ -139,8 +139,8 @@ func runBase(o *Out) {
 					main = m
 				}
 			}
-			tr.Firms = append(tr.Firms, firmRow{Name: f.Name, Method: main.Name, Good: Goods[f.Output].Name, Sector: f.Sector.String(),
-				Labor: f.Labor, Output: f.LastOutput, Levels: float64(f.Levels), ValueAdded: f.ValueAdded(r.Markets[f.Output].Price)})
+			tr.Firms = append(tr.Firms, firmRow{Name: f.Name, Method: main.Name, Good: Goods[f.Good()].Name, Sector: f.Sector.String(),
+				Labor: f.Labor, Output: f.LastOutput, Levels: float64(f.Levels), ValueAdded: f.ValueAdded(r.Markets[f.Good()].Price)})
 		}
 		sort.Slice(tr.Firms, func(i, j int) bool { return tr.Firms[i].Labor > tr.Firms[j].Labor })
 		tiles = append(tiles, tr)

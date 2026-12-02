@@ -11,15 +11,12 @@ const ticksPerYear = europe1820.TicksPerYear
 
 // example is Europe around 1820 (examples/europe1820) on its 6×6 example
 // hex map, and the map.
-func example() (*engine.World, *europe1820.HexMap, error) {
-	if err := europe1820.Load(); err != nil {
-		return nil, nil, err
-	}
+func example() (*engine.Economy, *europe1820.HexMap, error) {
 	m, err := europe1820.NewHexMap(europe1820.Map, nil)
 	if err != nil {
 		return nil, nil, err
 	}
-	w, err := m.World(1)
+	w, err := m.Economy(1)
 	return w, m, err
 }
 
@@ -35,7 +32,7 @@ func Example() {
 	for tick := 0; tick < 2*ticksPerYear; tick++ {
 		w.Step()
 	}
-	bread := engine.G("bread")
+	bread := w.G("bread")
 	for _, r := range []*engine.Region{w.Regions[0], w.Regions[len(w.Regions)-1]} {
 		fmt.Printf("tile %s: bread £%.2f, %.0f people\n", r.Name, r.Markets[bread].Price, r.Population())
 	}

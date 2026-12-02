@@ -5,7 +5,7 @@
 // health, universities), raise armies and go to war, form alliances, and
 // are played by people or by the computer.
 //
-// A game World wraps an engine.World, and each game Region an
+// A game World wraps an engine.Economy, and each game Region an
 // engine.Region. The game plays its day by running the economy's steps
 // and acting between them: each morning it sets the economy's levers from
 // the nations (their technology, tariffs, embargoes, taxes and policies),
