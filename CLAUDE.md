@@ -102,6 +102,15 @@ small bug or tidying code, work in rounds:
    are stale, and `MERCURY_WRITE_SHIPPED=1 go test ./game/cmd/server` rewrites
    them.
 
+## Merging
+
+Nothing is merged to main while any test fails. Before a merge, run
+`go vet ./...` and `go test ./...` (the health ladder included; the
+century runs skip unless asked for) on the branch as it will land on
+main, and both must pass. A failing test is fixed, or, if the economy
+now behaves differently on purpose, its expectation is updated with the
+reason; it is never skipped or deleted to get green.
+
 ## The health ladder
 
 `game/health_ladder_test.go` runs worlds of rising complexity and checks

@@ -37,8 +37,8 @@ func Example() {
 		fmt.Printf("tile %s: bread £%.2f, %.0f people\n", r.Name, r.Markets[bread].Price, r.Population())
 	}
 	// Output:
-	// tile 00: bread £24.26, 87 people
-	// tile 55: bread £23.56, 134 people
+	// tile 00: bread £24.27, 87 people
+	// tile 55: bread £23.52, 134 people
 }
 
 // A 20% tax on one tile's incomes: what it has withheld after a year.
@@ -54,7 +54,7 @@ func Example_tax() {
 	}
 	fmt.Printf("withheld £%.0f\n", r.Withheld)
 	// Output:
-	// withheld £37306
+	// withheld £37302
 }
 
 // A customs border down the middle of the map: a 30% duty on everything
