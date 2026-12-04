@@ -90,8 +90,26 @@ func TestIndustrializationMovesLabor(t *testing.T) {
 	if testing.Short() {
 		t.Skip("long")
 	}
+	// from a settled world, as a game opens: an unsettled one moves its
+	// people onto the land for years on its own, and the techs, which
+	// spread as owners refit their levels with the new machines, take
+	// years to show against that
+	base, err := buildGame(DefaultGame, true, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := base.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
 	run := func(industrial bool) [3]float64 {
-		w := newTestGame(t)
+		w, err := Restore(snap)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range w.Nations {
+			n.AutoTax = false
+		}
 		w.Migration, w.Demography = false, false
 		if industrial {
 			for _, n := range w.Nations {
@@ -102,16 +120,13 @@ func TestIndustrializationMovesLabor(t *testing.T) {
 			}
 			w.refreshAllHops()
 		}
-		for i := 0; i < 1500; i++ {
+		for i := 0; i < 3*365; i++ {
 			w.Step()
 		}
 		return laborShares(w)
 	}
 	pre, ind := run(false), run(true)
-	t.Logf("labor shares (industry, primary, service): pre-industrial %.2f, industrial %.2f", pre, ind)
-	// (by 2 points or more: it was 5 when the pre-industrial world kept
-	// workers making clay nobody bought, before firms counted their unsold
-	// stock; with every tech, kilns buy it, and those workers stay)
+	t.Logf("labor shares (industry, primary, service) three years on: pre-industrial %.2f, industrial %.2f", pre, ind)
 	if !(ind[Primary] < pre[Primary]-0.02 && ind[Industry]+ind[Service] > pre[Industry]+pre[Service]) {
 		t.Errorf("industrial techs should move labor off the land")
 	}
