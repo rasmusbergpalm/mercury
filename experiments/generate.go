@@ -22,4 +22,5 @@ package experiments
 //go:generate go run ./run -out data cornlaws
 //go:generate go run ./run -out data brexit
 //go:generate go run ./run -out data monopoly
+//go:generate go run ./run -out data automation
 //go:generate go run ./run -out data starlanes

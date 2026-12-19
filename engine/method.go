@@ -88,6 +88,14 @@ func (m *Method) checkInputs(c *Catalog, made []bool) {
 // Runs reports whether the method can run: switched on, its inputs in play.
 func (m *Method) Runs() bool { return m.Enabled && !m.short }
 
+// SetExp sets the exponent of the method's j-th factor: an invention that
+// changes how much each factor counts (machines that do the work of hands
+// lower labour's), the rest of the output going to its levels.
+func (m *Method) SetExp(j int, exp float64) {
+	m.Factors[j].Exp = exp
+	m.powLevels = 0
+}
+
 // exponentSum is s, the variable factors' share.
 func (m *Method) exponentSum() float64 {
 	s := 0.0

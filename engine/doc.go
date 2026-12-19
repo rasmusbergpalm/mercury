@@ -78,8 +78,8 @@
 // On a link (Economy.Links): Hop, the transport a unit of bulk takes
 // along it (then RefreshHops). On a route (Trader): Tariff and Closed. On a
 // firm: Mult (its productivity), Enabled and each method's Enabled (which
-// methods it may use) and TFP, Expansion with External set (a level paid
-// for from outside, its construction delivered by whoever pays), and
-// Monopoly and Elasticity for a firm with market power (none has any
+// methods it may use), TFP and its factors' exponents (SetExp), Expansion
+// with External set (a level paid for from outside, its construction
+// delivered by whoever pays), and Monopoly and Elasticity for a firm with market power (none has any
 // unless it is given).
 package engine
