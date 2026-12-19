@@ -12,7 +12,7 @@ func init() {
 }
 
 // automationDoses are the cuts to labour's exponent, 0 the baseline.
-var automationDoses = []float64{0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9}
+var automationDoses = []float64{0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1}
 
 // automationYears the runs go on after the change: owners take decades to
 // build the capital the new methods reward.
@@ -149,9 +149,10 @@ func automationMeasure(w *Economy, base, basket [][]float64) map[string]float64 
 			s[f.Sector.String()] += f.Labor
 		}
 	}
-	jobs := s["industry"] + s["primary"] + s["service"]
-	for _, k := range []string{"industry", "primary", "service"} {
-		s[k] /= jobs
+	if jobs := s["industry"] + s["primary"] + s["service"]; jobs > 0 { // none, when no method takes labour
+		for _, k := range []string{"industry", "primary", "service"} {
+			s[k] /= jobs
+		}
 	}
 	s["Consumption"] = (s["WorkersConsumption"] + s["OwnersConsumption"]) / (s["Workers"] + s["Owners"])
 	s["WorkersConsumption"] /= s["Workers"]
