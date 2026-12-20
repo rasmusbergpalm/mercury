@@ -11,8 +11,13 @@ func init() {
 	register(Experiment{"automation", "machines that do the work of hands: labour's part in every method cut, dose by dose", runAutomation})
 }
 
-// automationDoses are the cuts to labour's exponent, 0 the baseline.
-var automationDoses = []float64{0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1}
+// automationRuns are the runs: the cut to labour's exponent (0, the
+// baseline), and the tax on the profits firms pay out that goes back to
+// workers as a basic income.
+var automationRuns = []struct{ Dose, Tax float64 }{
+	{0, 0}, {0.1, 0}, {0.2, 0}, {0.3, 0}, {0.4, 0}, {0.5, 0}, {0.6, 0}, {0.7, 0}, {0.8, 0}, {0.9, 0}, {1, 0},
+	{1, 0.2},
+}
 
 // automationYears the runs go on after the change: owners take decades to
 // build the capital the new methods reward.
@@ -33,16 +38,23 @@ const automationYears = 50
 // change, the price level, labour's share of income, employment, capital
 // (levels, and their worth at the prices of the change), gross
 // investment, the return on capital, and each sector's share of the jobs.
+//
+// One run more takes the full cut with a state that shares the machines'
+// income: a tax on the profits firms and merchants pay out to their
+// owners (Region.IncomeTax; with no one hired, dividends are the only
+// income it falls on), all of it paid each day to every worker on the map
+// alike, a basic income (UBI: what it pays a worker a year, at the prices
+// of the change).
 func runAutomation(o *Out) {
 	type run struct {
-		Dose   float64
-		Months []map[string]float64
+		Dose, Tax float64
+		Months    []map[string]float64
 	}
-	runs := make([]run, len(automationDoses))
+	runs := make([]run, len(automationRuns))
 	var wg sync.WaitGroup
-	for k, x := range automationDoses {
+	for k, sc := range automationRuns {
 		wg.Add(1)
-		go func(k int, x float64) {
+		go func(k int, x, tax float64) {
 			defer wg.Done()
 			w := settled()
 			w.Step() // month 0: the day before the change
@@ -59,11 +71,17 @@ func runAutomation(o *Out) {
 			}
 			months := []map[string]float64{automationMeasure(w, base, basket)}
 			automate(w, x)
+			for _, r := range w.Regions {
+				r.IncomeTax = tax
+			}
 			for m, d := 1, 0; m <= 12*automationYears; m++ {
 				acc, n := map[string]float64{}, 0.0
 				for ; d < m*days/12; d++ {
 					w.Step()
-					for key, v := range automationMeasure(w, base, basket) {
+					paid := basicIncome(w)
+					s := automationMeasure(w, base, basket)
+					s["UBI"] = paid * TicksPerYear / s["Prices"] / s["Workers"]
+					for key, v := range s {
 						acc[key] += v
 					}
 					n++
@@ -73,11 +91,37 @@ func runAutomation(o *Out) {
 				}
 				months = append(months, acc)
 			}
-			runs[k] = run{x, months}
-		}(k, x)
+			runs[k] = run{x, tax, months}
+		}(k, sc.Dose, sc.Tax)
 	}
 	wg.Wait()
 	o.Write("automation.json", runs)
+}
+
+// basicIncome pays what the map's tiles withheld today to its workers,
+// the same to each, and says how much it paid.
+func basicIncome(w *Economy) float64 {
+	pot, workers := 0.0, 0.0
+	for _, r := range w.Regions {
+		pot += r.Withheld
+		r.Withheld = 0
+		for _, p := range r.Pops {
+			if p.Class == Workers {
+				workers += p.Size
+			}
+		}
+	}
+	if pot == 0 {
+		return 0
+	}
+	for _, r := range w.Regions {
+		for _, p := range r.Pops {
+			if p.Class == Workers {
+				p.Cash += pot * p.Size / workers
+			}
+		}
+	}
+	return pot
 }
 
 // automate cuts labour's exponent a in every method of every firm but the
