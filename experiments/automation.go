@@ -16,7 +16,7 @@ func init() {
 // workers as a basic income.
 var automationRuns = []struct{ Dose, Tax float64 }{
 	{0, 0}, {0.1, 0}, {0.2, 0}, {0.3, 0}, {0.4, 0}, {0.5, 0}, {0.6, 0}, {0.7, 0}, {0.8, 0}, {0.9, 0}, {1, 0},
-	{1, 0.2},
+	{1, 0.4},
 }
 
 // automationYears the runs go on after the change: owners take decades to
@@ -56,46 +56,53 @@ func runAutomation(o *Out) {
 		wg.Add(1)
 		go func(k int, x, tax float64) {
 			defer wg.Done()
-			w := settled()
-			w.Step() // month 0: the day before the change
-			base := make([][]float64, len(w.Regions))
-			basket := make([][]float64, len(w.Regions))
-			for i, r := range w.Regions {
-				base[i] = r.Prices()
-				basket[i] = make([]float64, NumGoods)
-				for _, p := range r.Pops {
-					for g, q := range p.Consumed {
-						basket[i][g] += q
-					}
-				}
-			}
-			months := []map[string]float64{automationMeasure(w, base, basket)}
-			automate(w, x)
-			for _, r := range w.Regions {
-				r.IncomeTax = tax
-			}
-			for m, d := 1, 0; m <= 12*automationYears; m++ {
-				acc, n := map[string]float64{}, 0.0
-				for ; d < m*days/12; d++ {
-					w.Step()
-					paid := basicIncome(w)
-					s := automationMeasure(w, base, basket)
-					s["UBI"] = paid * TicksPerYear / s["Prices"] / s["Workers"]
-					for key, v := range s {
-						acc[key] += v
-					}
-					n++
-				}
-				for key := range acc {
-					acc[key] /= n
-				}
-				months = append(months, acc)
-			}
-			runs[k] = run{x, tax, months}
+			runs[k] = run{x, tax, automationRun(x, tax)}
 		}(k, sc.Dose, sc.Tax)
 	}
 	wg.Wait()
 	o.Write("automation.json", runs)
+}
+
+// automationRun runs the settled map for automationYears after cutting
+// labour's exponent by x, with a tax of tax shared as a basic income,
+// and gives its months.
+func automationRun(x, tax float64) []map[string]float64 {
+	w := settled()
+	w.Step() // month 0: the day before the change
+	base := make([][]float64, len(w.Regions))
+	basket := make([][]float64, len(w.Regions))
+	for i, r := range w.Regions {
+		base[i] = r.Prices()
+		basket[i] = make([]float64, NumGoods)
+		for _, p := range r.Pops {
+			for g, q := range p.Consumed {
+				basket[i][g] += q
+			}
+		}
+	}
+	months := []map[string]float64{automationMeasure(w, base, basket)}
+	automate(w, x)
+	for _, r := range w.Regions {
+		r.IncomeTax = tax
+	}
+	for m, d := 1, 0; m <= 12*automationYears; m++ {
+		acc, n := map[string]float64{}, 0.0
+		for ; d < m*days/12; d++ {
+			w.Step()
+			paid := basicIncome(w)
+			s := automationMeasure(w, base, basket)
+			s["UBI"] = paid * TicksPerYear / s["Prices"] / s["Workers"]
+			for key, v := range s {
+				acc[key] += v
+			}
+			n++
+		}
+		for key := range acc {
+			acc[key] /= n
+		}
+		months = append(months, acc)
+	}
+	return months
 }
 
 // basicIncome pays what the map's tiles withheld today to its workers,
